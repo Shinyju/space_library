@@ -1,0 +1,3248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>The Astral Archive — 3D Virtual Space Library</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230c1626' stroke='%23e4be7a' stroke-width='2'/%3E%3Cellipse cx='16' cy='16' rx='10' ry='4.2' transform='rotate(-24 16 16)' fill='none' stroke='%23e4be7a' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%23f5ecd8'/%3E%3C/svg%3E" />
+<meta name="description" content="Explore a monumental 3D orbital conservatory library featuring five interactive experiences: Codex Hunt, Zero-G Orrery, Constellation Loom, Chrono-Stacks, and Quiet Reading Nook." />
+<style>
+  :root {
+    --brass: #e4be7a;
+    --brass-dim: rgba(228, 190, 122, 0.28);
+    --brass-soft: rgba(228, 190, 122, 0.14);
+    --parchment: #f5ecd8;
+    --parchment-dim: rgba(245, 236, 216, 0.68);
+    --ink: #0c1626;
+    --glass: rgba(11, 20, 35, 0.72);
+    --glass-strong: rgba(11, 20, 35, 0.88);
+    --teal: #58c2bc;
+    --rose: #d98276;
+    --amber: #e6a95c;
+    --sage: #8fb89e;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #08111f;
+    color: var(--parchment);
+    font-family: var(--sans);
+    user-select: none;
+    touch-action: none;
+  }
+
+  #gl-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #gl-canvas:active { cursor: grabbing; }
+  #gl-canvas.pointer-hover { cursor: pointer; }
+
+  /* Subtle vignette framing for cinematic depth */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 54%, rgba(5, 10, 20, 0.56) 100%);
+    z-index: 2;
+  }
+
+  /* Crosshair / Interaction Reticle */
+  #reticle {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #reticle.visible { opacity: 1; }
+  .reticle-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(245, 236, 216, 0.65);
+    box-shadow: 0 0 8px rgba(228, 190, 122, 0.45);
+    transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+  #reticle.active .reticle-dot {
+    transform: scale(1.9);
+    border-color: var(--brass);
+    background: rgba(228, 190, 122, 0.28);
+  }
+  #hover-prompt {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translateX(-50%) translateY(6px);
+    background: var(--glass-strong);
+    border: 1px solid var(--brass-dim);
+    color: var(--parchment);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 12;
+    white-space: nowrap;
+  }
+  #hover-prompt.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .key-cap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(228, 190, 122, 0.45);
+    background: rgba(228, 190, 122, 0.14);
+    color: var(--brass);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  /* Title Screen Overlay */
+  #title-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 44px 24px 36px;
+    background: linear-gradient(180deg, rgba(8, 16, 30, 0.56) 0%, rgba(8, 16, 30, 0.12) 45%, rgba(8, 16, 30, 0.72) 100%);
+    transition: opacity 0.7s ease, visibility 0.7s ease;
+  }
+  #title-screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .title-header {
+    text-align: center;
+    max-width: 680px;
+    margin-top: 3vh;
+    padding: 18px 28px 20px;
+    border-radius: 28px;
+    background: radial-gradient(ellipse at center, rgba(8, 16, 30, 0.62) 0%, rgba(8, 16, 30, 0.28) 65%, transparent 100%);
+  }
+  .title-eyebrow {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    color: var(--brass);
+    margin-bottom: 14px;
+    opacity: 0.92;
+  }
+  .title-header h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(38px, 6.4vw, 68px);
+    letter-spacing: 0.06em;
+    line-height: 1.06;
+    margin: 0 0 14px;
+    color: var(--parchment);
+    text-shadow: 0 6px 32px rgba(0, 0, 0, 0.65);
+  }
+  .title-header p {
+    margin: 0 auto;
+    max-width: 480px;
+    font-size: clamp(14px, 1.8vw, 16px);
+    line-height: 1.6;
+    color: var(--parchment-dim);
+    text-shadow: 0 2px 12px rgba(0,0,0,0.65);
+  }
+  .title-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    max-width: 780px;
+  }
+  .btn-enter {
+    appearance: none;
+    border: 1px solid rgba(228, 190, 122, 0.72);
+    background: rgba(18, 30, 50, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--parchment);
+    font-family: var(--serif);
+    font-size: 17px;
+    letter-spacing: 0.1em;
+    padding: 14px 40px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.22s ease, background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 244, 218, 0.2);
+  }
+  .btn-enter:hover {
+    transform: translateY(-2px);
+    background: rgba(228, 190, 122, 0.22);
+    border-color: var(--brass);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), 0 0 28px rgba(228, 190, 122, 0.2);
+  }
+  .title-wings {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .wing-chip {
+    border: 1px solid rgba(245, 236, 216, 0.2);
+    background: rgba(11, 20, 35, 0.62);
+    backdrop-filter: blur(8px);
+    color: var(--parchment-dim);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .wing-chip:hover {
+    color: var(--parchment);
+    border-color: var(--brass-dim);
+    background: rgba(228, 190, 122, 0.16);
+  }
+
+  /* Top Navigation Bar */
+  #hud-top {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+  #hud-top.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .glass-pill {
+    background: var(--glass);
+    border: 1px solid var(--brass-dim);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 999px;
+    padding: 5px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--parchment);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+  .wing-nav {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    pointer-events: auto;
+    background: var(--glass);
+    border: 1px solid var(--brass-dim);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 999px;
+    padding: 4px;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .wing-nav::-webkit-scrollbar { display: none; }
+  .nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--parchment-dim);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .nav-btn:hover { color: var(--parchment); background: rgba(255,255,255,0.06); }
+  .nav-btn.active {
+    background: rgba(228, 190, 122, 0.2);
+    color: var(--parchment);
+    box-shadow: inset 0 0 0 1px rgba(228, 190, 122, 0.45);
+  }
+  .seal-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(245, 236, 216, 0.22);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
+  }
+  .seal-dot.lit {
+    background: var(--brass);
+    box-shadow: 0 0 8px rgba(228, 190, 122, 0.9);
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--brass-dim);
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--parchment);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 0;
+  }
+  .icon-btn:hover { background: rgba(228, 190, 122, 0.2); border-color: var(--brass); }
+  .icon-btn.active { border-color: var(--brass); color: var(--brass); background: rgba(228, 190, 122, 0.16); }
+
+  /* Compass Canvas */
+  #compass-wrap {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--glass);
+    border: 1px solid var(--brass-dim);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  #compass { width: 48px; height: 48px; }
+
+  /* Wing Context Panel (compact bottom-left objective card) */
+  #wing-card {
+    position: fixed;
+    left: 16px;
+    bottom: 18px;
+    z-index: 18;
+    width: min(320px, calc(100vw - 32px));
+    background: var(--glass);
+    border: 1px solid var(--brass-dim);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    pointer-events: auto;
+  }
+  #wing-card.visible { opacity: 1; transform: translateY(0); }
+  .wing-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .wing-card-kicker {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--brass);
+  }
+  .wing-card-title {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 400;
+    margin: 0 0 4px;
+    color: var(--parchment);
+  }
+  .wing-card-desc {
+    font-size: 12.5px;
+    line-height: 1.48;
+    color: var(--parchment-dim);
+    margin: 0;
+  }
+  .wing-controls {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(245, 236, 216, 0.1);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mini-btn {
+    border: 1px solid var(--brass-dim);
+    background: rgba(228, 190, 122, 0.1);
+    color: var(--parchment);
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .mini-btn:hover { background: rgba(228, 190, 122, 0.24); border-color: var(--brass); }
+  .mini-btn.active {
+    background: var(--brass);
+    color: #0e1828;
+    border-color: var(--brass);
+    font-weight: 600;
+  }
+  .mini-btn.teal { border-color: rgba(88, 194, 188, 0.5); background: rgba(88, 194, 188, 0.14); }
+  .mini-btn.rose { border-color: rgba(217, 130, 118, 0.5); background: rgba(217, 130, 118, 0.14); }
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 9px;
+    font-size: 11.5px;
+    color: var(--brass);
+  }
+  .progress-bar {
+    flex: 1;
+    height: 4px;
+    background: rgba(245, 236, 216, 0.12);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--brass));
+    width: 0%;
+    transition: width 0.35s ease;
+  }
+
+  /* Bottom-right subtle movement hint */
+  #controls-hint {
+    position: fixed;
+    right: 16px;
+    bottom: 18px;
+    z-index: 16;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(11, 20, 35, 0.56);
+    border: 1px solid rgba(245, 236, 216, 0.12);
+    backdrop-filter: blur(8px);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    color: var(--parchment-dim);
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    pointer-events: none;
+  }
+  #controls-hint.visible { opacity: 1; }
+
+  /* Toast Notification */
+  #toast {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 50;
+    background: var(--glass-strong);
+    border: 1px solid rgba(228, 190, 122, 0.55);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--parchment);
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-family: var(--serif);
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(228, 190, 122, 0.22);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Codex Reader Modal */
+  #codex-modal, #journal-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(5, 10, 20, 0.62);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.28s ease, visibility 0.28s ease;
+  }
+  #codex-modal.open, #journal-modal.open {
+    opacity: 1;
+    visibility: visible;
+  }
+  .book-sheet {
+    position: relative;
+    width: min(560px, 100%);
+    max-height: min(82vh, 660px);
+    overflow-y: auto;
+    background: linear-gradient(155deg, rgba(22, 34, 54, 0.96), rgba(12, 20, 34, 0.97));
+    border: 1px solid rgba(228, 190, 122, 0.44);
+    border-radius: 20px;
+    padding: 30px 30px 26px;
+    box-shadow: 0 26px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 245, 222, 0.14);
+    transform: translateY(14px) scale(0.98);
+    transition: transform 0.28s ease;
+  }
+  #codex-modal.open .book-sheet, #journal-modal.open .book-sheet {
+    transform: translateY(0) scale(1);
+  }
+  .close-x {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(245, 236, 216, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--parchment-dim);
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+  }
+  .close-x:hover { color: var(--parchment); border-color: var(--brass); background: rgba(228,190,122,0.14); }
+  .book-kicker {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--brass);
+    margin-bottom: 8px;
+  }
+  .book-title {
+    font-family: var(--serif);
+    font-size: clamp(24px, 3.6vw, 31px);
+    font-weight: 400;
+    margin: 0 0 6px;
+    line-height: 1.18;
+    color: var(--parchment);
+  }
+  .book-meta {
+    font-size: 12px;
+    color: rgba(245, 236, 216, 0.56);
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(228, 190, 122, 0.2);
+  }
+  .book-body {
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.75;
+    color: rgba(245, 236, 216, 0.9);
+    white-space: pre-line;
+  }
+  .book-footer {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(245, 236, 216, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--brass);
+  }
+  .journal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .journal-item {
+    border: 1px solid rgba(245, 236, 216, 0.14);
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    text-align: left;
+  }
+  .journal-item:hover { border-color: var(--brass-dim); background: rgba(228, 190, 122, 0.09); }
+  .journal-item.locked { opacity: 0.45; cursor: default; }
+  .journal-item h4 { font-family: var(--serif); font-size: 14.5px; font-weight: 400; margin: 4px 0 2px; color: var(--parchment); }
+  .journal-item span { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--brass); }
+
+  /* Starlight Warp Flash */
+  #warp-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    background: radial-gradient(circle at center, rgba(242, 224, 180, 0.45), rgba(14, 28, 52, 0.92));
+    opacity: 0;
+    transition: opacity 0.28s ease;
+  }
+  #warp-veil.flash { opacity: 1; }
+
+  /* Touch D-pad (only visible on small/touch screens) */
+  #touch-pad {
+    position: fixed;
+    right: 16px;
+    bottom: 18px;
+    z-index: 19;
+    display: none;
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(2, 38px);
+    gap: 5px;
+  }
+  .pad-btn {
+    border: 1px solid var(--brass-dim);
+    background: rgba(11, 20, 35, 0.7);
+    backdrop-filter: blur(8px);
+    color: var(--parchment);
+    border-radius: 10px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pad-btn:active { background: rgba(228, 190, 122, 0.3); }
+
+  /* Compact mobile layout */
+  @media (max-width: 720px) {
+    #hud-top { flex-wrap: wrap; }
+    .wing-nav { order: 3; width: 100%; justify-content: flex-start; }
+    #controls-hint { display: none !important; }
+    #compass-wrap { display: none; }
+    #wing-card { bottom: 14px; left: 12px; width: min(230px, calc(100vw - 156px)); padding: 11px 12px; }
+    .wing-card-title { font-size: 15px; }
+    .wing-card-desc { font-size: 11.5px; }
+    #touch-pad.visible { display: grid; }
+    .book-sheet { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gl-canvas"></canvas>
+<div class="vignette"></div>
+<div id="warp-veil"></div>
+
+<div id="reticle"><div class="reticle-dot"></div></div>
+<div id="hover-prompt"><span class="key-cap">Click</span> <span id="hover-text">Inspect Volume</span></div>
+<div id="toast"></div>
+
+<!-- Title Screen -->
+<div id="title-screen">
+  <div class="title-header">
+    <div class="title-eyebrow">Orbital Observatory &amp; Sanctuary</div>
+    <h1>The Astral Archive</h1>
+    <p>Wander a floating cathedral of starlight, oak stacks, and living brass instruments. Discover lost codices and awaken four celestial wings.</p>
+  </div>
+  <div class="title-actions">
+    <button id="btn-enter" class="btn-enter">Enter the Library</button>
+    <div class="title-wings">
+      <button class="wing-chip" data-start-wing="rotunda">Grand Rotunda</button>
+      <button class="wing-chip" data-start-wing="orrery">Zero-G Orrery</button>
+      <button class="wing-chip" data-start-wing="loom">Constellation Loom</button>
+      <button class="wing-chip" data-start-wing="stacks">Chrono-Stacks</button>
+      <button class="wing-chip" data-start-wing="nook">Quiet Reading Nook</button>
+    </div>
+  </div>
+</div>
+
+<!-- Top HUD -->
+<header id="hud-top">
+  <div class="hud-group">
+    <div class="glass-pill" id="seals-pill" title="Archive Seals Awakened">
+      <span style="font-family: var(--serif); letter-spacing: 0.05em; color: var(--brass);">Astral Archive</span>
+      <span style="opacity:0.3;">|</span>
+      <span id="seal-dots" style="display:inline-flex; gap:5px; align-items:center;">
+        <span class="seal-dot" data-seal="orrery" title="Orrery Seal"></span>
+        <span class="seal-dot" data-seal="loom" title="Cartographer's Seal"></span>
+        <span class="seal-dot" data-seal="stacks" title="Chrono Seal"></span>
+        <span class="seal-dot" data-seal="nook" title="Keeper's Seal"></span>
+      </span>
+      <span id="codex-counter" style="font-variant-numeric: tabular-nums; color: var(--parchment-dim); margin-left:2px;">0/8</span>
+    </div>
+  </div>
+
+  <nav class="wing-nav" aria-label="Library Wings">
+    <button class="nav-btn active" data-wing="rotunda">Rotunda</button>
+    <button class="nav-btn" data-wing="orrery">Orrery</button>
+    <button class="nav-btn" data-wing="loom">Constellations</button>
+    <button class="nav-btn" data-wing="stacks">Chrono-Stacks</button>
+    <button class="nav-btn" data-wing="nook">Reading Nook</button>
+  </nav>
+
+  <div class="hud-group">
+    <button id="btn-journal" class="icon-btn" title="Open Codex Journal" aria-label="Codex Journal">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    </button>
+    <button id="btn-mood" class="icon-btn" title="Cycle Lighting Mood" aria-label="Lighting Mood">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    </button>
+    <button id="btn-audio" class="icon-btn" title="Toggle Ambient Soundscape" aria-label="Audio">
+      <svg id="audio-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <svg id="audio-icon-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+    </button>
+    <div id="compass-wrap"><canvas id="compass" width="96" height="96"></canvas></div>
+  </div>
+</header>
+
+<!-- Bottom-left Wing Info & Controls -->
+<aside id="wing-card">
+  <div class="wing-card-head">
+    <span class="wing-card-kicker" id="wc-kicker">Central Hub</span>
+    <span class="wing-card-kicker" id="wc-status" style="color: var(--teal);"></span>
+  </div>
+  <h2 class="wing-card-title" id="wc-title">Grand Rotunda</h2>
+  <p class="wing-card-desc" id="wc-desc">Explore the oak stacks and glowing arches. Click floating volumes to collect lost codices.</p>
+  <div class="progress-row" id="wc-progress-row" style="display:none;">
+    <span id="wc-progress-label">0 / 3</span>
+    <div class="progress-bar"><div class="progress-fill" id="wc-progress-fill"></div></div>
+  </div>
+  <div class="wing-controls" id="wc-controls"></div>
+</aside>
+
+<!-- Subtle Control Hint -->
+<div id="controls-hint">
+  <span><span class="key-cap">WASD</span> Move</span>
+  <span>Drag to Look</span>
+  <span><span class="key-cap">Space</span>/<span class="key-cap">Shift</span> Float</span>
+  <span><span class="key-cap">Click</span>/<span class="key-cap">E</span> Interact</span>
+</div>
+
+<!-- Touch Pad for narrow/mobile devices -->
+<div id="touch-pad">
+  <button class="pad-btn" data-key="up" style="grid-column:2;grid-row:1;" aria-label="Forward">▲</button>
+  <button class="pad-btn" data-key="left" style="grid-column:1;grid-row:2;" aria-label="Left">◀</button>
+  <button class="pad-btn" data-key="down" style="grid-column:2;grid-row:2;" aria-label="Back">▼</button>
+  <button class="pad-btn" data-key="right" style="grid-column:3;grid-row:2;" aria-label="Right">▶</button>
+</div>
+
+<!-- Codex Reader Modal -->
+<div id="codex-modal" role="dialog" aria-modal="true" aria-labelledby="codex-title">
+  <div class="book-sheet">
+    <button class="close-x" id="codex-close" aria-label="Close">×</button>
+    <div class="book-kicker" id="codex-kicker">Volume I · Grand Rotunda</div>
+    <h3 class="book-title" id="codex-title">On the Weight of Starlight</h3>
+    <div class="book-meta" id="codex-meta">Archivist M. Solis · Recovered Entry</div>
+    <div class="book-body" id="codex-body"></div>
+    <div class="book-footer">
+      <span id="codex-badge">✦ Added to Archive Journal</span>
+      <button class="mini-btn" id="codex-done">Return to Stacks</button>
+    </div>
+  </div>
+</div>
+
+<!-- Archive Journal Modal -->
+<div id="journal-modal" role="dialog" aria-modal="true" aria-labelledby="journal-title">
+  <div class="book-sheet">
+    <button class="close-x" id="journal-close" aria-label="Close">×</button>
+    <div class="book-kicker">Recovered Collection</div>
+    <h3 class="book-title" id="journal-title">Codex Journal</h3>
+    <div class="book-meta" id="journal-meta">0 of 8 Astral Volumes Discovered · 0 of 4 Seals Awakened</div>
+    <div class="journal-grid" id="journal-grid"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// =====================================================================
+// 1. LORE DATA, CONSTELLATIONS & LIGHTING MOODS
+// =====================================================================
+
+const MOODS = [
+  {
+    id: 'amber', name: 'Amber Hour',
+    skyTop: [0.04, 0.08, 0.16], skyMid: [0.10, 0.18, 0.30], skyHorizon: [0.46, 0.30, 0.22],
+    nebulaA: [0.85, 0.56, 0.30], nebulaB: [0.22, 0.52, 0.58],
+    fogColor: [0.09, 0.13, 0.20], fogDensity: 0.0085,
+    sunColor: [1.0, 0.84, 0.60], sunDir: [0.42, 0.72, 0.55],
+    hemiTop: [0.42, 0.52, 0.70], hemiBot: [0.34, 0.22, 0.13],
+    ambient: 0.34
+  },
+  {
+    id: 'midnight', name: 'Starlight Midnight',
+    skyTop: [0.02, 0.04, 0.09], skyMid: [0.05, 0.10, 0.20], skyHorizon: [0.12, 0.22, 0.34],
+    nebulaA: [0.24, 0.56, 0.68], nebulaB: [0.68, 0.50, 0.28],
+    fogColor: [0.04, 0.08, 0.14], fogDensity: 0.0092,
+    sunColor: [0.76, 0.86, 1.0], sunDir: [-0.3, 0.8, 0.5],
+    hemiTop: [0.26, 0.40, 0.64], hemiBot: [0.18, 0.14, 0.11],
+    ambient: 0.28
+  },
+  {
+    id: 'aurora', name: 'Aurora Dawn',
+    skyTop: [0.05, 0.11, 0.18], skyMid: [0.11, 0.28, 0.36], skyHorizon: [0.42, 0.46, 0.42],
+    nebulaA: [0.30, 0.80, 0.66], nebulaB: [0.90, 0.66, 0.42],
+    fogColor: [0.10, 0.18, 0.23], fogDensity: 0.0078,
+    sunColor: [0.94, 0.90, 0.76], sunDir: [0.65, 0.56, -0.50],
+    hemiTop: [0.36, 0.62, 0.66], hemiBot: [0.30, 0.24, 0.18],
+    ambient: 0.36
+  }
+];
+
+const CODEX_ENTRIES = [
+  {
+    id: 'codex_1', wing: 'rotunda', title: 'On the Architecture of Quiet',
+    author: 'Keeper Orla Vance · Folio I',
+    pos: [5.4, 1.75, -5.0], color: [0.86, 0.66, 0.34],
+    text: `Every shelf in the Rotunda curves inward not merely to hold oak against the pull of the orbital ring, but to bend silence toward the center.\n\nWhen the observatory sails past the sunlit terminator, dust motes rise like inverted rain through the amber arches. Wait by the astrolabe long enough and you will hear the brass rings humming in fifths—reminding us that libraries are instruments built to remember what stars forget.`
+  },
+  {
+    id: 'codex_2', wing: 'rotunda', title: 'Margins of the First Atlas',
+    author: 'Cartographer T. Lin · Folio II',
+    pos: [-6.0, 1.75, -4.4], color: [0.34, 0.72, 0.68],
+    text: `Long before ships carried brass chronometers, sailors mapped the sky by inventing stories heavy enough to anchor a stray light.\n\nIn the margins of our oldest vellum chart someone penciled a quiet correction: "A constellation is never truly found between stars; it lives inside the eye willing to draw the line."`
+  },
+  {
+    id: 'codex_3', wing: 'rotunda', title: 'Inventory of Floating Dust',
+    author: 'Archivist M. Solis · Folio III',
+    pos: [5.8, 1.75, 5.2], color: [0.80, 0.46, 0.42],
+    text: `Item 412: Two spoonfuls of ground meteorite glass used to gild the upper mezzanine railings.\nItem 413: A dried cedar leaf pressed inside an orbital mechanics primer—origin unknown, still faintly fragrant.\nItem 414: Three echoes recorded near the southern starwell, each chiming a fraction of a second before the book was opened.`
+  },
+  {
+    id: 'codex_4', wing: 'rotunda', title: 'To Whoever Awakes the Orrery',
+    author: 'The Founding Circle · Folio IV',
+    pos: [-5.6, 1.75, 5.5], color: [0.90, 0.84, 0.68],
+    text: `Four wings branch from this sunlit compass:\n\nNorth lies the Zero-G Orrery, where orbiting worlds await harmonic alignment.\nEast rises the Constellation Loom, where severed myths beg to be rewoven.\nSouth plunges the Chrono-Stacks, where echoed volumes hold forgotten chapters.\nWest rests the Reading Nook, where patience keeps the lantern lit.`
+  },
+  {
+    id: 'codex_5', wing: 'orrery', title: 'Harmonics of Glass Spheres',
+    author: 'S. Kepler-Nine · Folio V',
+    pos: [12.5, 4.2, -52.0], color: [0.38, 0.78, 0.74],
+    text: `When a brass beacon locks into the natural period of its neighboring planet, the surrounding vacuum seems to glow warmer—as though gravity itself enjoys a resolved chord.\n\nAdjust each beacon carefully. You will feel the ring tighten into gold the moment its chime answers the sun.`
+  },
+  {
+    id: 'codex_6', wing: 'loom', title: 'Threads Across Empty Miles',
+    author: 'Weaver E. Nadir · Folio VI',
+    pos: [47.0, 2.2, 6.2], color: [0.90, 0.72, 0.42],
+    text: `Two stars that appear side by side from our balcony may sit centuries of light apart in depth.\n\nYet when you draw a golden filament from node to node, distance yields to meaning. The Chronometer keeps our tide; the Voyager marks our reach; the Archive Owl watches while the station sleeps.`
+  },
+  {
+    id: 'codex_7', wing: 'stacks', title: 'The Bridge That Remembers',
+    author: 'Bookbinder R. Vale · Folio VII',
+    pos: [6.4, 2.2, 50.0], color: [0.85, 0.50, 0.46],
+    text: `Books shelved in zero gravity eventually forget their sequence. Left unattended, their chapters drift upward until they trade endings with their neighbors.\n\nListen when the four Chrono-Volumes chime. Repeat their cadence faithfully and the bridges lock back into solid walnut beneath your boots.`
+  },
+  {
+    id: 'codex_8', wing: 'nook', title: 'Tea at the Terminator Line',
+    author: 'Keeper Orla Vance · Folio VIII',
+    pos: [-55.8, 1.85, -1.2], color: [0.56, 0.74, 0.62],
+    text: `You found the quietest chair in the sector.\n\nEvery ninety minutes the ringed giant tilts enough to paint these oak floorboards copper and sage. Take no hurry here. Adjust the sanctuary lamps, listen to the distant clock tick, and let the universe turn slowly outside the glass.`
+  }
+];
+
+const CONSTELLATIONS = [
+  {
+    name: 'The Chronometer',
+    hint: 'Weave the twin triangular dial of time.',
+    nodes: [
+      [-2.6, 5.8, -0.5], // 0 top-left
+      [ 2.6, 5.8, -0.5], // 1 top-right
+      [ 0.0, 3.3,  1.2], // 2 center waist
+      [-2.6, 0.8, -0.5], // 3 bot-left
+      [ 2.6, 0.8, -0.5]  // 4 bot-right
+    ],
+    edges: [[0,1],[0,2],[1,2],[2,3],[2,4],[3,4]]
+  },
+  {
+    name: 'The Voyager',
+    hint: 'Trace the prow, hull, and trailing wings.',
+    nodes: [
+      [ 0.0, 6.2,  1.4], // 0 prow
+      [-2.2, 3.5,  0.0], // 1 left wingtip
+      [ 2.2, 3.5,  0.0], // 2 right wingtip
+      [ 0.0, 3.9,  0.6], // 3 bridge
+      [-1.3, 1.1, -0.8], // 4 left fin
+      [ 1.3, 1.1, -0.8]  // 5 right fin
+    ],
+    edges: [[0,1],[0,2],[0,3],[1,3],[2,3],[3,4],[3,5]]
+  },
+  {
+    name: 'The Archive Owl',
+    hint: 'Outline the ears, eyes, and sweeping wings.',
+    nodes: [
+      [-1.9, 6.1,  0.4], // 0 left ear
+      [ 1.9, 6.1,  0.4], // 1 right ear
+      [ 0.0, 4.9,  1.3], // 2 beak/center
+      [-3.5, 3.6, -0.7], // 3 left wing
+      [ 3.5, 3.6, -0.7], // 4 right wing
+      [-1.5, 1.6,  0.2], // 5 left talon
+      [ 1.5, 1.6,  0.2]  // 6 right talon
+    ],
+    edges: [[0,2],[1,2],[0,3],[1,4],[2,5],[2,6],[3,5],[4,6],[5,6]]
+  }
+];
+
+const WING_SPAWNS = {
+  rotunda: { pos: [0, 2.1, 9.6], yaw: 0, pitch: -0.05, zeroG: false,
+             kicker: 'Central Hub', title: 'Grand Rotunda',
+             desc: 'Walk through the four glowing arches or click floating volumes to gather lost codices.' },
+  orrery:  { pos: [0, 5.2, -39.5], yaw: 0, pitch: -0.14, zeroG: true,
+             kicker: 'North Wing · Zero-G', title: 'Celestial Orrery',
+             desc: 'Drift among orbiting glass planets. Click each of the 3 Harmonic Beacons to tune its ring to Gold Resonance.' },
+  loom:    { pos: [41.5, 2.6, 0], yaw: Math.PI * 0.5, pitch: 0.14, zeroG: false,
+             kicker: 'East Wing · Puzzle', title: 'Constellation Loom',
+             desc: 'Click pairs of glowing 3D star nodes to weave golden beams and restore 3 mythic constellations.' },
+  stacks:  { pos: [0, 2.5, 42.5], yaw: Math.PI, pitch: 0.05, zeroG: false,
+             kicker: 'South Wing · Memory', title: 'Chrono-Stacks',
+             desc: 'Watch & listen to the 4 floating Chrono-Volumes chime, then repeat each sequence to restore the chapters.' },
+  nook:    { pos: [-45.5, 2.1, 0], yaw: -Math.PI * 0.5, pitch: 0.04, zeroG: false,
+             kicker: 'West Wing · Sanctuary', title: 'Quiet Reading Nook',
+             desc: 'Unwind beneath the ringed giant. Shift lighting moods, tune ambient sound layers, or claim Folio VIII on the desk.' }
+};
+
+// =====================================================================
+// 2. MATH HELPERS (Column-Major Float32Array Matrices)
+// =====================================================================
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerp3 = (out, a, b, t) => { out[0] = lerp(a[0], b[0], t); out[1] = lerp(a[1], b[1], t); out[2] = lerp(a[2], b[2], t); return out; };
+const dist3 = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
+const dot3 = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
+const cross3 = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+
+function mat4Identity(out = new Float32Array(16)) {
+  out.fill(0); out[0]=1; out[5]=1; out[10]=1; out[15]=1; return out;
+}
+function mat4Perspective(out, fovy, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovy * 0.5), nf = 1 / (near - far);
+  out.fill(0);
+  out[0] = f / aspect; out[5] = f;
+  out[10] = (far + near) * nf; out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+function mat4LookAt(out, eye, center, up) {
+  const z0=eye[0]-center[0], z1=eye[1]-center[1], z2=eye[2]-center[2];
+  const zl = Math.hypot(z0,z1,z2) || 1;
+  const zx=z0/zl, zy=z1/zl, zz=z2/zl;
+  let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+  const xl = Math.hypot(xx,xy,xz) || 1; xx/=xl; xy/=xl; xz/=xl;
+  const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  out[0]=xx; out[1]=yx; out[2]=zx; out[3]=0;
+  out[4]=xy; out[5]=yy; out[6]=zy; out[7]=0;
+  out[8]=xz; out[9]=yz; out[10]=zz; out[11]=0;
+  out[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+  out[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+  out[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+  out[15]=1;
+  return out;
+}
+function mat4Mul(out, a, b) {
+  const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7];
+  const a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+  for (let i=0;i<4;i++) {
+    const b0=b[i*4], b1=b[i*4+1], b2=b[i*4+2], b3=b[i*4+3];
+    out[i*4]   = b0*a00 + b1*a10 + b2*a20 + b3*a30;
+    out[i*4+1] = b0*a01 + b1*a11 + b2*a21 + b3*a31;
+    out[i*4+2] = b0*a02 + b1*a12 + b2*a22 + b3*a32;
+    out[i*4+3] = b0*a03 + b1*a13 + b2*a23 + b3*a33;
+  }
+  return out;
+}
+function mat4FromTRS(out, p, r, s) {
+  const cy=Math.cos(r[1]), sy=Math.sin(r[1]);
+  const cx=Math.cos(r[0]), sx=Math.sin(r[0]);
+  const cz=Math.cos(r[2]), sz=Math.sin(r[2]);
+  // Y * X * Z rotation
+  const m00 = cy*cz + sy*sx*sz, m01 = cx*sz, m02 = -sy*cz + cy*sx*sz;
+  const m10 = -cy*sz + sy*sx*cz, m11 = cx*cz, m12 = sy*sz + cy*sx*cz;
+  const m20 = sy*cx, m21 = -sx, m22 = cy*cx;
+  out[0]=m00*s[0]; out[1]=m01*s[0]; out[2]=m02*s[0]; out[3]=0;
+  out[4]=m10*s[1]; out[5]=m11*s[1]; out[6]=m12*s[1]; out[7]=0;
+  out[8]=m20*s[2]; out[9]=m21*s[2]; out[10]=m22*s[2]; out[11]=0;
+  out[12]=p[0]; out[13]=p[1]; out[14]=p[2]; out[15]=1;
+  return out;
+}
+function mat4Invert(out, a) {
+  const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7];
+  const a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+  const b00=a00*a11-a01*a10, b01=a00*a12-a02*a10, b02=a00*a13-a03*a10;
+  const b03=a01*a12-a02*a11, b04=a01*a13-a03*a11, b05=a02*a13-a03*a12;
+  const b06=a20*a31-a21*a30, b07=a20*a32-a22*a30, b08=a20*a33-a23*a30;
+  const b09=a21*a32-a22*a31, b10=a21*a33-a23*a31, b11=a22*a33-a23*a32;
+  let det = b00*b11 - b01*b10 + b02*b09 + b03*b08 - b04*b07 + b05*b06;
+  if (!det) return null;
+  det = 1 / det;
+  out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det;
+  out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+  out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det;
+  out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+  out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det;
+  out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+  out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det;
+  out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+  return out;
+}
+function mat3NormalFromMat4(out, m) {
+  const a00=m[0],a01=m[1],a02=m[2], a10=m[4],a11=m[5],a12=m[6], a20=m[8],a21=m[9],a22=m[10];
+  const b01=a22*a11-a12*a21, b11=-a22*a10+a12*a20, b21=a21*a10-a11*a20;
+  let det = a00*b01 + a01*b11 + a02*b21;
+  if (!det) { out.set([1,0,0,0,1,0,0,0,1]); return out; }
+  det = 1/det;
+  out[0]=b01*det; out[1]=(-a22*a01+a02*a21)*det; out[2]=(a12*a01-a02*a11)*det;
+  out[3]=b11*det; out[4]=(a22*a00-a02*a20)*det; out[5]=(-a12*a00+a02*a10)*det;
+  out[6]=b21*det; out[7]=(-a21*a00+a01*a20)*det; out[8]=(a11*a00-a01*a10)*det;
+  return out;
+}
+function mulMat4Vec4(m, v) {
+  return [
+    m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12]*v[3],
+    m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13]*v[3],
+    m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]*v[3],
+    m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15]*v[3]
+  ];
+}
+
+// =====================================================================
+// 3. PROCEDURAL WEB AUDIO SOUNDSCAPE & CHIMES
+// =====================================================================
+
+class AstralAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = false;
+    this.padGain = null;
+    this.tickTimer = null;
+    this.clockEnabled = true;
+    this.padEnabled = true;
+  }
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.34;
+    this.master.connect(this.ctx.destination);
+
+    // Warm celestial pad drone
+    this.padGain = this.ctx.createGain();
+    this.padGain.gain.value = 0;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    lp.Q.value = 0.7;
+    this.padGain.connect(lp);
+    lp.connect(this.master);
+
+    const freqs = [146.83, 220.0, 293.66, 369.99]; // Dmaj warm open chord
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.value = f;
+      osc.detune.value = (idx - 1.5) * 4.5;
+      const g = this.ctx.createGain();
+      g.gain.value = idx === 0 ? 0.14 : 0.065;
+      osc.connect(g);
+      g.connect(this.padGain);
+      osc.start();
+    });
+
+    // Slow breathing filter LFO
+    const lfo = this.ctx.createOscillator();
+    const lfoG = this.ctx.createGain();
+    lfo.frequency.value = 0.08;
+    lfoG.gain.value = 180;
+    lfo.connect(lfoG);
+    lfoG.connect(lp.frequency);
+    lfo.start();
+
+    this.enabled = true;
+    this.syncPad();
+    this.startClockLoop();
+  }
+  syncPad() {
+    if (!this.ctx || !this.padGain) return;
+    const target = (this.enabled && this.padEnabled) ? 0.6 : 0.0;
+    this.padGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.8);
+  }
+  toggle() {
+    if (!this.ctx) { this.init(); return true; }
+    this.enabled = !this.enabled;
+    if (this.enabled && this.ctx.state === 'suspended') this.ctx.resume();
+    this.syncPad();
+    return this.enabled;
+  }
+  startClockLoop() {
+    if (this.tickTimer) return;
+    let alt = false;
+    this.tickTimer = setInterval(() => {
+      if (!this.enabled || !this.clockEnabled || !this.ctx) return;
+      if (state.wing !== 'rotunda' && state.wing !== 'nook') return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = alt ? 1280 : 1020;
+      alt = !alt;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.018, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.06);
+    }, 1000);
+  }
+  chime(freq = 587.33, dur = 1.4, vol = 0.16, type = 'sine') {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    osc2.type = 'sine'; osc2.frequency.value = freq * 2.002;
+    const g2 = this.ctx.createGain(); g2.gain.value = 0.25;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); osc2.connect(g2); g2.connect(g); g.connect(this.master);
+    osc.start(t); osc2.start(t);
+    osc.stop(t + dur + 0.05); osc2.stop(t + dur + 0.05);
+  }
+  pageFlip() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const len = Math.floor(this.ctx.sampleRate * 0.18);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.sin(i/len*Math.PI) * 0.6;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.9;
+    const g = this.ctx.createGain(); g.gain.value = 0.18;
+    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.start(t);
+  }
+  sealFanfare() {
+    if (!this.enabled || !this.ctx) return;
+    const notes = [293.66, 369.99, 440.0, 587.33, 739.99, 880.0];
+    notes.forEach((f, i) => setTimeout(() => this.chime(f, 2.2, 0.15, 'triangle'), i * 110));
+  }
+  warpWhoosh() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(420, t + 0.35);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.6);
+  }
+  errorTone() {
+    this.chime(196, 0.5, 0.12, 'triangle');
+  }
+}
+
+const audio = new AstralAudio();
+
+// =====================================================================
+// 4. WEBGL1 ENGINE SETUP & SHADERS
+// =====================================================================
+
+const canvas = document.getElementById('gl-canvas');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false }) || canvas.getContext('experimental-webgl');
+
+if (!gl) {
+  document.body.innerHTML = '<div style="padding:40px;font-family:Georgia,serif;color:#f5ecd8;text-align:center;"><h1>WebGL Required</h1><p>Please enable WebGL hardware or software rendering to explore The Astral Archive.</p></div>';
+  throw new Error('WebGL unavailable');
+}
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error('Shader error:', gl.getShaderInfoLog(s), src);
+    throw new Error('Shader compile failed');
+  }
+  return s;
+}
+function createProgram(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error('Link error:', gl.getProgramInfoLog(p));
+    throw new Error('Program link failed');
+  }
+  return p;
+}
+
+// --- World Lit Shader ---
+const worldVS = `
+attribute vec3 aPos;
+attribute vec3 aNorm;
+attribute vec2 aUV;
+uniform mat4 uVP;
+uniform mat4 uModel;
+uniform mat3 uNormalMat;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec2 vUV;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vNormal = normalize(uNormalMat * aNorm);
+  vUV = aUV;
+  gl_Position = uVP * wp;
+}`;
+
+const worldFS = `
+precision mediump float;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec2 vUV;
+uniform sampler2D uTex;
+uniform vec2 uUVScale;
+uniform vec3 uColor;
+uniform vec3 uEmissive;
+uniform float uShininess;
+uniform float uSpecStrength;
+uniform float uAlpha;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uHemiTop;
+uniform vec3 uHemiBot;
+uniform float uAmbient;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform vec3 uPLPos[4];
+uniform vec3 uPLCol[4];
+
+void main() {
+  vec3 N = normalize(vNormal);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec4 tex = texture2D(uTex, vUV * uUVScale);
+  vec3 albedo = tex.rgb * uColor;
+
+  // Hemisphere fill
+  float hemi = N.y * 0.5 + 0.5;
+  vec3 lit = albedo * (mix(uHemiBot, uHemiTop, hemi) * 0.85 + uAmbient);
+
+  // Directional key light
+  vec3 L = normalize(uSunDir);
+  float diff = max(dot(N, L), 0.0);
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), uShininess) * uSpecStrength;
+  lit += (albedo * diff + vec3(spec)) * uSunColor * 0.92;
+
+  // Dynamic point lights (astrolabe, sun, portals, reading lamp)
+  for (int i = 0; i < 4; i++) {
+    vec3 toL = uPLPos[i] - vWorldPos;
+    float d2 = dot(toL, toL);
+    float att = 1.0 / (1.0 + 0.022 * d2);
+    vec3 Lp = toL * inversesqrt(max(d2, 0.0001));
+    float dp = max(dot(N, Lp), 0.0);
+    vec3 Hp = normalize(Lp + V);
+    float sp = pow(max(dot(N, Hp), 0.0), uShininess) * uSpecStrength * 0.7;
+    lit += (albedo * dp + vec3(sp)) * uPLCol[i] * att;
+  }
+
+  // Subtle rim light for architectural silhouette separation
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+  lit += rim * mix(uHemiTop, uSunColor, 0.5) * 0.18;
+
+  lit += uEmissive;
+
+  // Atmospheric distance fog
+  float dist = length(uCamPos - vWorldPos);
+  float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.55));
+  vec3 finalCol = mix(lit, uFogColor, clamp(fog, 0.0, 0.92));
+
+  gl_FragColor = vec4(finalCol, uAlpha * tex.a);
+}`;
+
+// --- Procedural Cosmic Skybox Shader ---
+const skyVS = `
+attribute vec3 aPos;
+uniform mat4 uVP;
+varying vec3 vDir;
+void main() {
+  vDir = aPos;
+  vec4 p = uVP * vec4(aPos * 320.0, 1.0);
+  gl_Position = p.xyww;
+}`;
+
+const skyFS = `
+precision mediump float;
+varying vec3 vDir;
+uniform float uTime;
+uniform vec3 uSkyTop;
+uniform vec3 uSkyMid;
+uniform vec3 uSkyHorizon;
+uniform vec3 uNebulaA;
+uniform vec3 uNebulaB;
+
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash(i+vec3(0,0,0)), hash(i+vec3(1,0,0)), f.x),
+        mix(hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), f.x),
+        mix(hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.05; a *= 0.5; }
+  return v;
+}
+
+void main() {
+  vec3 d = normalize(vDir);
+  float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+  vec3 col = mix(uSkyHorizon, uSkyMid, smoothstep(0.32, 0.62, h));
+  col = mix(col, uSkyTop, smoothstep(0.55, 0.96, h));
+  // Lower cosmic abyss stays rich indigo
+  col = mix(uSkyTop * 0.72, col, smoothstep(0.08, 0.48, h));
+
+  // Diagonal Milky Way / Nebula band
+  float band = exp(-pow((d.y - d.x * 0.32 + 0.08) * 2.8, 2.0));
+  float n1 = fbm(d * 3.2 + vec3(uTime * 0.008, 0.0, 0.0));
+  float n2 = fbm(d * 6.4 - vec3(0.0, uTime * 0.005, 0.2));
+  col += uNebulaA * band * smoothstep(0.32, 0.84, n1) * 0.48;
+  col += uNebulaB * smoothstep(0.45, 0.92, n2) * (0.18 + 0.25 * (1.0 - abs(d.y)));
+
+  // Soft distant celestial glow band near horizon
+  float halo = exp(-abs(d.y - 0.04) * 14.0);
+  col += mix(uNebulaA, uSkyHorizon, 0.5) * halo * 0.16;
+
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// --- Additive Billboard Glow / Star / Dust Shader ---
+const glowVS = `
+attribute vec3 aPos;
+attribute float aSize;
+attribute vec3 aColor;
+uniform mat4 uVP;
+uniform float uPixelRatio;
+varying vec3 vColor;
+void main() {
+  vColor = aColor;
+  vec4 p = uVP * vec4(aPos, 1.0);
+  gl_Position = p;
+  gl_PointSize = clamp((aSize * uPixelRatio * 420.0) / max(p.w, 0.5), 1.5, 160.0);
+}`;
+
+const glowFS = `
+precision mediump float;
+varying vec3 vColor;
+uniform float uAlpha;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float r = length(c) * 2.0;
+  if (r > 1.0) discard;
+  float glow = pow(1.0 - r, 2.3);
+  float core = smoothstep(0.35, 0.0, r) * 0.9;
+  gl_FragColor = vec4(vColor * (glow + core), (glow * 0.85 + core * 0.6) * uAlpha);
+}`;
+
+// --- Unlit Line / Beam Shader ---
+const lineVS = `
+attribute vec3 aPos;
+attribute vec3 aColor;
+uniform mat4 uVP;
+varying vec3 vColor;
+void main() {
+  vColor = aColor;
+  gl_Position = uVP * vec4(aPos, 1.0);
+}`;
+const lineFS = `
+precision mediump float;
+varying vec3 vColor;
+uniform float uAlpha;
+void main() { gl_FragColor = vec4(vColor, uAlpha); }`;
+
+const worldProg = createProgram(worldVS, worldFS);
+const skyProg = createProgram(skyVS, skyFS);
+const glowProg = createProgram(glowVS, glowFS);
+const lineProg = createProgram(lineVS, lineFS);
+
+function getLocs(prog, attrs, uniforms) {
+  const a = {}, u = {};
+  attrs.forEach(n => a[n] = gl.getAttribLocation(prog, n));
+  uniforms.forEach(n => u[n] = gl.getUniformLocation(prog, n));
+  return { prog, a, u };
+}
+const WL = getLocs(worldProg, ['aPos','aNorm','aUV'], [
+  'uVP','uModel','uNormalMat','uTex','uUVScale','uColor','uEmissive',
+  'uShininess','uSpecStrength','uAlpha','uCamPos','uSunDir','uSunColor',
+  'uHemiTop','uHemiBot','uAmbient','uFogColor','uFogDensity','uPLPos','uPLCol'
+]);
+const SL = getLocs(skyProg, ['aPos'], ['uVP','uTime','uSkyTop','uSkyMid','uSkyHorizon','uNebulaA','uNebulaB']);
+const GL = getLocs(glowProg, ['aPos','aSize','aColor'], ['uVP','uPixelRatio','uAlpha']);
+const LL = getLocs(lineProg, ['aPos','aColor'], ['uVP','uAlpha']);
+
+// =====================================================================
+// 5. PROCEDURAL HIGH-RES CANVAS TEXTURES
+// =====================================================================
+
+function makeTexture(w, h, drawFn, repeat = true) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  drawFn(ctx, w, h);
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+  return t;
+}
+
+const TEX = {
+  white: makeTexture(4, 4, (ctx, w, h) => { ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h); }),
+
+  wood: makeTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#5c3c26'; ctx.fillRect(0,0,w,h);
+    for (let y=0; y<h; y+=2) {
+      const n = Math.sin(y * 0.14) * 14 + Math.cos(y * 0.05) * 9;
+      ctx.fillStyle = `rgb(${Math.round(92+n)}, ${Math.round(60+n*0.65)}, ${Math.round(38+n*0.4)})`;
+      ctx.fillRect(0, y, w, 2);
+    }
+    for (let i=0;i<60;i++) {
+      ctx.strokeStyle = `rgba(38,22,12,${0.12 + Math.random()*0.18})`;
+      ctx.lineWidth = 1 + Math.random()*1.5;
+      const x = Math.random()*w;
+      ctx.beginPath(); ctx.moveTo(0, x); ctx.bezierCurveTo(w*0.3, x+8, w*0.7, x-8, w, x); ctx.stroke();
+    }
+    // Plank seams
+    ctx.fillStyle = 'rgba(28,16,9,0.55)';
+    for (let y=0; y<h; y+=64) ctx.fillRect(0, y, w, 2);
+  }),
+
+  marble: makeTexture(512, 512, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w/2, h/2, 10, w/2, h/2, w*0.7);
+    g.addColorStop(0, '#2a374a'); g.addColorStop(1, '#192435');
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    // Subtle veining
+    for (let i=0; i<36; i++) {
+      ctx.strokeStyle = `rgba(218, 200, 172, ${0.04 + Math.random()*0.07})`;
+      ctx.lineWidth = 1 + Math.random()*2.5;
+      ctx.beginPath();
+      let x = Math.random()*w, y = Math.random()*h;
+      ctx.moveTo(x, y);
+      for (let s=0; s<5; s++) { x += (Math.random()-0.5)*140; y += (Math.random()-0.5)*140; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    // Tile borders & brass diamonds
+    ctx.strokeStyle = 'rgba(228, 190, 122, 0.22)'; ctx.lineWidth = 2;
+    for (let i=0; i<=w; i+=128) {
+      ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(w,i); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(228, 190, 122, 0.35)';
+    for (let x=128; x<w; x+=128) for (let y=128; y<h; y+=128) {
+      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.PI/4); ctx.fillRect(-5,-5,10,10); ctx.restore();
+    }
+  }),
+
+  astrolabeFloor: makeTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#1b2738'; ctx.fillRect(0,0,w,h);
+    const cx = w/2, cy = h/2;
+    const rg = ctx.createRadialGradient(cx, cy, 20, cx, cy, w*0.5);
+    rg.addColorStop(0, '#38465a'); rg.addColorStop(0.65, '#202d40'); rg.addColorStop(1, '#162030');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, w*0.5, 0, Math.PI*2); ctx.fill();
+    // Concentric brass compass rings
+    [0.18, 0.28, 0.42, 0.47, 0.72, 0.88, 0.96].forEach((r, idx) => {
+      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(228, 190, 122, 0.55)' : 'rgba(228, 190, 122, 0.24)';
+      ctx.lineWidth = idx === 4 ? 3 : 1.8;
+      ctx.beginPath(); ctx.arc(cx, cy, r*w*0.5, 0, Math.PI*2); ctx.stroke();
+    });
+    // Compass star lines
+    ctx.strokeStyle = 'rgba(228, 190, 122, 0.35)'; ctx.lineWidth = 1.6;
+    for (let i=0; i<24; i++) {
+      const a = i * Math.PI / 12;
+      const r0 = i % 6 === 0 ? 44 : (i % 3 === 0 ? 90 : 196);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a)*r0, cy + Math.sin(a)*r0);
+      ctx.lineTo(cx + Math.cos(a)*245, cy + Math.sin(a)*245);
+      ctx.stroke();
+    }
+    // 4-point compass rose
+    ctx.fillStyle = 'rgba(228, 190, 122, 0.52)';
+    for (let i=0; i<4; i++) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(i * Math.PI/2);
+      ctx.beginPath(); ctx.moveTo(0, -145); ctx.lineTo(14, -20); ctx.lineTo(0, 0); ctx.lineTo(-14, -20); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }, false),
+
+  bookshelf: makeTexture(512, 512, (ctx, w, h) => {
+    // Deep recessed oak backdrop
+    ctx.fillStyle = '#2d1c12'; ctx.fillRect(0,0,w,h);
+    const palette = [
+      '#7a2f2b','#8f4b32','#2d4d4a','#28415c','#6e5628',
+      '#4f3b2d','#b58e4c','#8f7b5b','#3c5442','#5a3642',
+      '#394e61','#a66d42','#4a2c24','#d2c3a4'
+    ];
+    const shelves = 6;
+    const shH = h / shelves;
+    let seed = 42;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+    for (let s=0; s<shelves; s++) {
+      const yBot = (s + 1) * shH - 9;
+      // Back shadow
+      const sg = ctx.createLinearGradient(0, s*shH, 0, yBot);
+      sg.addColorStop(0, '#190f09'); sg.addColorStop(1, '#321f13');
+      ctx.fillStyle = sg; ctx.fillRect(0, s*shH, w, shH-9);
+
+      let x = 4;
+      while (x < w - 12) {
+        if (rnd() < 0.08) { x += 14 + rnd()*14; continue; } // occasional breathing gap
+        const bw = 9 + Math.floor(rnd()*14);
+        const bh = shH * (0.58 + rnd()*0.27);
+        const col = palette[Math.floor(rnd()*palette.length)];
+        ctx.fillStyle = col;
+        ctx.fillRect(x, yBot - bh, bw - 1, bh);
+
+        // Spine highlight / roundness
+        ctx.fillStyle = 'rgba(255,244,220,0.13)';
+        ctx.fillRect(x + 1, yBot - bh, 2, bh);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(x + bw - 3, yBot - bh, 2, bh);
+
+        // Gold foil bands
+        ctx.fillStyle = 'rgba(228,190,122,0.72)';
+        const bandCount = 1 + Math.floor(rnd()*3);
+        for (let b=0; b<bandCount; b++) {
+          const by = yBot - bh + 9 + b * (bh * 0.24);
+          if (by < yBot - 6) ctx.fillRect(x + 2, by, bw - 5, 2);
+        }
+        x += bw;
+      }
+
+      // Thick oak shelf lip
+      ctx.fillStyle = '#6c472c';
+      ctx.fillRect(0, yBot, w, 10);
+      ctx.fillStyle = '#9c6e46';
+      ctx.fillRect(0, yBot, w, 2);
+      ctx.fillStyle = '#24140b';
+      ctx.fillRect(0, yBot + 8, w, 2);
+    }
+    // Vertical oak dividers
+    ctx.fillStyle = '#5a3a23';
+    ctx.fillRect(0, 0, 8, h); ctx.fillRect(w-8, 0, 8, h);
+    ctx.fillRect(w/2-4, 0, 8, h);
+  }),
+
+  planetGas: makeTexture(512, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0.0, '#6a4b38');
+    g.addColorStop(0.18, '#b58458');
+    g.addColorStop(0.32, '#d8b68a');
+    g.addColorStop(0.45, '#9d6a49');
+    g.addColorStop(0.58, '#e3caa2');
+    g.addColorStop(0.72, '#8b5c43');
+    g.addColorStop(0.85, '#c4986d');
+    g.addColorStop(1.0, '#5a3e2e');
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    for (let i=0;i<90;i++) {
+      const y = Math.random()*h;
+      ctx.fillStyle = `rgba(${200+Math.random()*45}, ${155+Math.random()*45}, ${105+Math.random()*40}, ${0.08+Math.random()*0.16})`;
+      ctx.fillRect(0, y, w, 2 + Math.random()*6);
+    }
+    // Storm oval
+    ctx.fillStyle = 'rgba(182, 92, 68, 0.45)';
+    ctx.beginPath(); ctx.ellipse(w*0.62, h*0.58, 38, 16, 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(244, 224, 186, 0.35)'; ctx.lineWidth = 3;
+    ctx.stroke();
+  }),
+
+  planetTeal: makeTexture(256, 128, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0, '#c8e4e0'); g.addColorStop(0.25, '#3b9296');
+    g.addColorStop(0.55, '#25606e'); g.addColorStop(0.8, '#419c9a');
+    g.addColorStop(1, '#b8d8d6');
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    for (let i=0;i<40;i++) {
+      ctx.fillStyle = `rgba(235, 248, 244, ${0.14+Math.random()*0.18})`;
+      ctx.beginPath(); ctx.ellipse(Math.random()*w, Math.random()*h, 22+Math.random()*38, 4+Math.random()*6, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }),
+
+  brass: makeTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c89e58'; ctx.fillRect(0,0,w,h);
+    for (let y=0;y<h;y++) {
+      const v = (Math.sin(y*0.6)*8 + Math.random()*10 - 5);
+      ctx.fillStyle = `rgb(${Math.round(202+v)}, ${Math.round(160+v*0.8)}, ${Math.round(90+v*0.5)})`;
+      ctx.fillRect(0,y,w,1);
+    }
+  }),
+
+  page: makeTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f2e8d0'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = 'rgba(72, 54, 34, 0.35)';
+    for (let y=18; y<h-16; y+=10) ctx.fillRect(14, y, (w-28)*(0.75 + Math.sin(y)*0.2), 2);
+    ctx.strokeStyle = 'rgba(180, 134, 66, 0.45)'; ctx.lineWidth = 3;
+    ctx.strokeRect(6,6,w-12,h-12);
+  }, false)
+};
+
+// =====================================================================
+// 6. GEOMETRY BUILDERS
+// =====================================================================
+
+function createMesh(positions, normals, uvs, indices) {
+  const mkBuf = (type, data) => {
+    const b = gl.createBuffer();
+    gl.bindBuffer(type, b);
+    gl.bufferData(type, data, gl.STATIC_DRAW);
+    return b;
+  };
+  return {
+    pos: mkBuf(gl.ARRAY_BUFFER, new Float32Array(positions)),
+    norm: mkBuf(gl.ARRAY_BUFFER, new Float32Array(normals)),
+    uv: mkBuf(gl.ARRAY_BUFFER, new Float32Array(uvs)),
+    idx: mkBuf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices)),
+    count: indices.length
+  };
+}
+
+function buildBox(w=1, h=1, d=1) {
+  const hx=w/2, hy=h/2, hz=d/2;
+  const faces = [
+    { n:[0,0,1],  v:[[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]] },
+    { n:[0,0,-1], v:[[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]] },
+    { n:[1,0,0],  v:[[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz]] },
+    { n:[-1,0,0], v:[[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz]] },
+    { n:[0,1,0],  v:[[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]] },
+    { n:[0,-1,0], v:[[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]] }
+  ];
+  const p=[], n=[], uv=[], idx=[];
+  faces.forEach((f, fi) => {
+    f.v.forEach(v => { p.push(...v); n.push(...f.n); });
+    uv.push(0,0, 1,0, 1,1, 0,1);
+    const o = fi*4;
+    idx.push(o,o+1,o+2, o,o+2,o+3);
+  });
+  return createMesh(p, n, uv, idx);
+}
+
+function buildCylinder(rTop=1, rBot=1, h=1, segs=24, cap=true) {
+  const p=[], n=[], uv=[], idx=[];
+  const hy = h/2;
+  for (let i=0; i<=segs; i++) {
+    const u = i/segs, a = u*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+    p.push(c*rBot, -hy, s*rBot); n.push(c, 0, s); uv.push(u, 1);
+    p.push(c*rTop,  hy, s*rTop); n.push(c, 0, s); uv.push(u, 0);
+  }
+  for (let i=0; i<segs; i++) {
+    const o = i*2;
+    idx.push(o, o+1, o+2, o+1, o+3, o+2);
+  }
+  if (cap) {
+    const ti = p.length/3; p.push(0,hy,0); n.push(0,1,0); uv.push(0.5,0.5);
+    for (let i=0;i<=segs;i++) {
+      const a=i/segs*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+      p.push(c*rTop, hy, s*rTop); n.push(0,1,0); uv.push(0.5+c*0.5, 0.5+s*0.5);
+    }
+    for (let i=0;i<segs;i++) idx.push(ti, ti+i+2, ti+i+1);
+
+    const bi = p.length/3; p.push(0,-hy,0); n.push(0,-1,0); uv.push(0.5,0.5);
+    for (let i=0;i<=segs;i++) {
+      const a=i/segs*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+      p.push(c*rBot, -hy, s*rBot); n.push(0,-1,0); uv.push(0.5+c*0.5, 0.5+s*0.5);
+    }
+    for (let i=0;i<segs;i++) idx.push(bi, bi+i+1, bi+i+2);
+  }
+  return createMesh(p, n, uv, idx);
+}
+
+function buildSphere(r=1, stacks=18, slices=28) {
+  const p=[], n=[], uv=[], idx=[];
+  for (let i=0; i<=stacks; i++) {
+    const v = i/stacks, phi = v*Math.PI;
+    for (let j=0; j<=slices; j++) {
+      const u = j/slices, th = u*Math.PI*2;
+      const x = Math.sin(phi)*Math.cos(th), y = Math.cos(phi), z = Math.sin(phi)*Math.sin(th);
+      p.push(x*r, y*r, z*r); n.push(x, y, z); uv.push(u, v);
+    }
+  }
+  const row = slices+1;
+  for (let i=0; i<stacks; i++) {
+    for (let j=0; j<slices; j++) {
+      const a = i*row+j, b = a+row;
+      idx.push(a, a+1, b, a+1, b+1, b);
+    }
+  }
+  return createMesh(p, n, uv, idx);
+}
+
+function buildTorus(R=1, r=0.06, segR=42, segr=12, arc=Math.PI*2) {
+  const p=[], n=[], uv=[], idx=[];
+  for (let i=0; i<=segR; i++) {
+    const u = i/segR, th = u*arc, ct=Math.cos(th), st=Math.sin(th);
+    for (let j=0; j<=segr; j++) {
+      const v = j/segr, ph = v*Math.PI*2, cp=Math.cos(ph), sp=Math.sin(ph);
+      const nx = ct*cp, ny = sp, nz = st*cp;
+      p.push((R+r*cp)*ct, r*sp, (R+r*cp)*st);
+      n.push(nx, ny, nz); uv.push(u, v);
+    }
+  }
+  const row = segr+1;
+  for (let i=0;i<segR;i++) for (let j=0;j<segr;j++) {
+    const a=i*row+j, b=a+row;
+    idx.push(a, b, a+1, a+1, b, b+1);
+  }
+  return createMesh(p, n, uv, idx);
+}
+
+function buildUprightArch(R=1, r=0.06, segR=32, segr=10, arc=Math.PI) {
+  const p=[], n=[], uv=[], idx=[];
+  for (let i=0; i<=segR; i++) {
+    const u = i/segR, th = u*arc, ct=Math.cos(th), st=Math.sin(th);
+    for (let j=0; j<=segr; j++) {
+      const v = j/segr, ph = v*Math.PI*2, cp=Math.cos(ph), sp=Math.sin(ph);
+      const nx = ct*cp, ny = st*cp, nz = sp;
+      p.push((R+r*cp)*ct, (R+r*cp)*st, r*sp);
+      n.push(nx, ny, nz); uv.push(u, v);
+    }
+  }
+  const row = segr+1;
+  for (let i=0;i<segR;i++) for (let j=0;j<segr;j++) {
+    const a=i*row+j, b=a+row;
+    idx.push(a, a+1, b, a+1, b+1, b);
+  }
+  return createMesh(p, n, uv, idx);
+}
+
+function buildDisc(rIn=0.5, rOut=1, segs=48) {
+  const p=[], n=[], uv=[], idx=[];
+  for (let i=0; i<=segs; i++) {
+    const u=i/segs, a=u*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+    p.push(c*rIn, 0, s*rIn); n.push(0,1,0); uv.push(0.5+c*rIn/rOut*0.5, 0.5+s*rIn/rOut*0.5);
+    p.push(c*rOut, 0, s*rOut); n.push(0,1,0); uv.push(0.5+c*0.5, 0.5+s*0.5);
+  }
+  for (let i=0;i<segs;i++) {
+    const o=i*2; idx.push(o, o+2, o+1, o+2, o+3, o+1);
+  }
+  return createMesh(p, n, uv, idx);
+}
+
+const GEO = {
+  box: buildBox(1,1,1),
+  cyl: buildCylinder(1,1,1,24,true),
+  cylThin: buildCylinder(1,1,1,14,true),
+  disc: buildDisc(0.01, 1, 64),
+  mezzFloor: buildDisc(0.84, 1.0, 64),
+  ringFlat: buildDisc(0.62, 1.0, 64),
+  sphere: buildSphere(1, 22, 36),
+  sphereLow: buildSphere(1, 12, 16),
+  torus: buildTorus(1, 0.04, 72, 12),
+  orbitRing: buildTorus(1, 0.014, 96, 10),
+  torusThick: buildTorus(1, 0.08, 48, 12),
+  arch: buildUprightArch(1, 0.042, 36, 10, Math.PI),
+  portalArch: buildUprightArch(1, 0.085, 32, 10, Math.PI),
+  skySphere: buildSphere(1, 16, 24)
+};
+
+// =====================================================================
+// 7. SCENE GRAPH & WORLD CONSTRUCTION
+// =====================================================================
+
+const staticItems = [];
+const dynamicItems = [];
+const interactables = []; // { id, type, label, pos, radius, onInteract, meshRef... }
+const starPoints = { pos: [], size: [], col: [] };
+const dustMotes = [];
+
+function addObj(list, opts) {
+  const o = {
+    mesh: opts.mesh || GEO.box,
+    tex: opts.tex || TEX.white,
+    pos: opts.pos || [0,0,0],
+    rot: opts.rot || [0,0,0],
+    scale: opts.scale || [1,1,1],
+    uvScale: opts.uvScale || [1,1],
+    color: opts.color || [1,1,1],
+    emissive: opts.emissive || [0,0,0],
+    shininess: opts.shininess || 24,
+    spec: opts.spec !== undefined ? opts.spec : 0.25,
+    alpha: opts.alpha !== undefined ? opts.alpha : 1,
+    doubleSided: !!opts.doubleSided,
+    mat: new Float32Array(16),
+    nmat: new Float32Array(9)
+  };
+  mat4FromTRS(o.mat, o.pos, o.rot, o.scale);
+  mat3NormalFromMat4(o.nmat, o.mat);
+  list.push(o);
+  return o;
+}
+
+// Helper: Floating winged illuminated Book group
+function createFloatingBook(pos, color, label, codexData, isChrono=false) {
+  const g = {
+    basePos: pos.slice(),
+    pos: pos.slice(),
+    color,
+    bobOffset: Math.random() * Math.PI * 2,
+    pulse: 0,
+    openAmt: isChrono ? 0.55 : 0.48,
+    collected: false
+  };
+  g.spine = addObj(dynamicItems, { mesh: GEO.box, tex: TEX.brass, color, scale: [0.14, 0.72, 0.1], shininess: 48, spec: 0.55 });
+  g.coverL = addObj(dynamicItems, { mesh: GEO.box, tex: TEX.wood, color, scale: [0.54, 0.72, 0.05], shininess: 32, spec: 0.35 });
+  g.coverR = addObj(dynamicItems, { mesh: GEO.box, tex: TEX.wood, color, scale: [0.54, 0.72, 0.05], shininess: 32, spec: 0.35 });
+  g.pageL = addObj(dynamicItems, { mesh: GEO.box, tex: TEX.page, color: [1,0.98,0.92], emissive: [0.18,0.14,0.08], scale: [0.46, 0.64, 0.055], spec: 0.08 });
+  g.pageR = addObj(dynamicItems, { mesh: GEO.box, tex: TEX.page, color: [1,0.98,0.92], emissive: [0.18,0.14,0.08], scale: [0.46, 0.64, 0.055], spec: 0.08 });
+  g.halo = addObj(dynamicItems, { mesh: GEO.torus, tex: TEX.brass, color: [0.95, 0.80, 0.45], emissive: [0.35, 0.25, 0.10], scale: [0.62, 0.62, 0.62], alpha: 0.8, shininess: 64, spec: 0.8 });
+  return g;
+}
+
+function updateFloatingBook(b, t, yawTarget) {
+  const bob = Math.sin(t * 1.45 + b.bobOffset) * 0.16;
+  b.pos[0] = b.basePos[0];
+  b.pos[1] = b.basePos[1] + bob + b.pulse * 0.45;
+  b.pos[2] = b.basePos[2];
+  const yaw = yawTarget !== undefined ? yawTarget : Math.sin(t * 0.45 + b.bobOffset) * 0.38;
+  const open = b.openAmt + b.pulse * 0.35;
+  const tilt = -0.22;
+
+  const setPart = (obj, lx, ly, lz, ry, sc=1) => {
+    const cy=Math.cos(yaw), sy=Math.sin(yaw);
+    const px = b.pos[0] + lx*cy + lz*sy;
+    const pz = b.pos[2] - lx*sy + lz*cy;
+    obj.pos[0]=px; obj.pos[1]=b.pos[1]+ly; obj.pos[2]=pz;
+    obj.rot[0]=tilt; obj.rot[1]=yaw+ry; obj.rot[2]=0;
+    obj.scale[0] *= 1; // keep base scale
+    mat4FromTRS(obj.mat, obj.pos, obj.rot, obj.scale);
+    mat3NormalFromMat4(obj.nmat, obj.mat);
+  };
+  b.pulse = Math.max(0, b.pulse - 0.03);
+  const em = 0.04 + b.pulse * 0.65 + (b.collected ? 0.0 : 0.04*Math.sin(t*3 + b.bobOffset));
+
+  setPart(b.spine, 0, 0, 0, 0);
+  setPart(b.coverL, -0.26, 0, Math.sin(open)*0.12, open);
+  setPart(b.coverR,  0.26, 0, Math.sin(open)*0.12, -open);
+  setPart(b.pageL, -0.24, 0.01, Math.sin(open)*0.12 + 0.04, open);
+  setPart(b.pageR,  0.24, 0.01, Math.sin(open)*0.12 + 0.04, -open);
+  b.pageL.emissive = [b.color[0]*em + 0.03, b.color[1]*em + 0.02, b.color[2]*em + 0.01];
+  b.pageR.emissive = b.pageL.emissive;
+
+  b.halo.pos = [b.pos[0], b.pos[1] - 0.45, b.pos[2]];
+  b.halo.rot = [0, t * 0.8 + b.bobOffset, 0];
+  b.halo.emissive = [b.color[0]*(0.35+b.pulse*0.8), b.color[1]*(0.35+b.pulse*0.8), b.color[2]*(0.35+b.pulse*0.8)];
+  mat4FromTRS(b.halo.mat, b.halo.pos, b.halo.rot, b.halo.scale);
+  mat3NormalFromMat4(b.halo.nmat, b.halo.mat);
+}
+
+// ---------- A. GRAND ROTUNDA (Origin: 0, 0, 0) ----------
+addObj(staticItems, { mesh: GEO.disc, tex: TEX.astrolabeFloor, pos: [0, 0, 0], scale: [14.5, 1, 14.5], shininess: 48, spec: 0.42 });
+addObj(staticItems, { mesh: GEO.torus, tex: TEX.brass, pos: [0, 0.08, 0], scale: [14.2, 1.8, 14.2], shininess: 64, spec: 0.72 });
+// Central sunken dais ring
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.marble, pos: [0, 0.18, 0], scale: [3.6, 0.36, 3.6], shininess: 56, spec: 0.5 });
+addObj(staticItems, { mesh: GEO.torus, tex: TEX.brass, pos: [0, 0.38, 0], scale: [3.6, 0.9, 3.6], shininess: 72, spec: 0.78 });
+
+// Overhead Celestial Dome Ribs (open to the cosmos between ribs!)
+for (let i=0; i<8; i++) {
+  const a = i * Math.PI / 4 + Math.PI / 8;
+  addObj(staticItems, {
+    mesh: GEO.arch, tex: TEX.brass, pos: [0, 8.2, 0], rot: [0, a, 0],
+    scale: [13.8, 7.6, 13.8], color: [0.92, 0.76, 0.46], shininess: 64, spec: 0.7
+  });
+}
+// Upper mezzanine gallery oak deck + brass handrail
+addObj(staticItems, { mesh: GEO.mezzFloor, tex: TEX.wood, pos: [0, 5.2, 0], scale: [14.0, 1, 14.0], color: [0.9, 0.78, 0.62], shininess: 28, spec: 0.25, doubleSided: true });
+addObj(staticItems, { mesh: GEO.torusThick, tex: TEX.wood, pos: [0, 5.18, 0], scale: [11.8, 1.4, 11.8], color: [0.95, 0.85, 0.72], shininess: 28, spec: 0.28 });
+addObj(staticItems, { mesh: GEO.orbitRing, tex: TEX.brass, pos: [0, 6.08, 0], scale: [11.75, 2.5, 11.75], shininess: 68, spec: 0.78 });
+// Oculus crown ring
+addObj(staticItems, { mesh: GEO.torusThick, tex: TEX.brass, pos: [0, 15.6, 0], scale: [2.8, 1.3, 2.8], emissive: [0.22, 0.16, 0.07], shininess: 72, spec: 0.85 });
+
+// Curved perimeter oak bookshelves (leaving 4 cardinal archways open!)
+const R_SHELF = 13.2;
+for (let i=0; i<16; i++) {
+  const a = i * (Math.PI * 2 / 16);
+  // Leave cardinal openings at 0 (S), 4 (E), 8 (N), 12 (W)
+  if (i % 4 === 0) continue;
+  const x = Math.sin(a) * R_SHELF;
+  const z = Math.cos(a) * R_SHELF;
+  // Ground shelf bay
+  addObj(staticItems, {
+    mesh: GEO.box, tex: TEX.bookshelf, pos: [x, 2.6, z], rot: [0, a + Math.PI, 0],
+    scale: [4.2, 5.2, 0.9], uvScale: [1, 1], shininess: 14, spec: 0.12
+  });
+  // Upper mezzanine shelf bay seated flush on balcony deck
+  addObj(staticItems, {
+    mesh: GEO.box, tex: TEX.bookshelf, pos: [x, 7.4, z], rot: [0, a + Math.PI, 0],
+    scale: [4.2, 4.4, 0.9], uvScale: [1, 1], shininess: 14, spec: 0.12
+  });
+  // Fluted oak pillar between bays
+  const ap = a + Math.PI / 16;
+  addObj(staticItems, {
+    mesh: GEO.cyl, tex: TEX.wood, pos: [Math.sin(ap)*12.8, 4.3, Math.cos(ap)*12.8],
+    scale: [0.28, 8.6, 0.28], color: [0.95, 0.82, 0.65], shininess: 30, spec: 0.25
+  });
+  addObj(staticItems, {
+    mesh: GEO.cyl, tex: TEX.brass, pos: [Math.sin(ap)*12.8, 5.2, Math.cos(ap)*12.8],
+    scale: [0.36, 0.45, 0.36], shininess: 68, spec: 0.78
+  });
+}
+
+// Central animated Brass Astrolabe
+const astrolabeRings = [
+  addObj(dynamicItems, { mesh: GEO.torus, tex: TEX.brass, pos: [0, 3.8, 0], scale: [2.35, 2.35, 2.35], emissive: [0.16, 0.11, 0.04], shininess: 80, spec: 0.85 }),
+  addObj(dynamicItems, { mesh: GEO.torus, tex: TEX.brass, pos: [0, 3.8, 0], scale: [1.75, 1.75, 1.75], emissive: [0.18, 0.12, 0.04], shininess: 80, spec: 0.85 }),
+  addObj(dynamicItems, { mesh: GEO.torus, tex: TEX.brass, pos: [0, 3.8, 0], scale: [1.15, 1.15, 1.15], emissive: [0.22, 0.16, 0.06], shininess: 80, spec: 0.85 })
+];
+const astrolabeCore = addObj(dynamicItems, {
+  mesh: GEO.sphere, tex: TEX.white, pos: [0, 3.8, 0], scale: [0.42, 0.42, 0.42],
+  color: [1.0, 0.88, 0.62], emissive: [0.85, 0.62, 0.28], shininess: 90, spec: 0.9
+});
+const finaleBeam = addObj(dynamicItems, {
+  mesh: GEO.cyl, tex: TEX.white, pos: [0, 9.5, 0], scale: [0.001, 14, 0.001],
+  color: [1.0, 0.92, 0.68], emissive: [0.95, 0.76, 0.42], alpha: 0.34, doubleSided: true
+});
+
+// 4 Seal Pedestals around Central Dais
+const sealOrbs = {};
+const SEAL_INFO = [
+  { id: 'orrery', pos: [0, 0.7, -2.85], col: [0.34, 0.78, 0.76] },
+  { id: 'loom',   pos: [2.85, 0.7, 0],  col: [0.90, 0.72, 0.38] },
+  { id: 'stacks', pos: [0, 0.7, 2.85],  col: [0.86, 0.48, 0.44] },
+  { id: 'nook',   pos: [-2.85, 0.7, 0], col: [0.56, 0.76, 0.62] }
+];
+SEAL_INFO.forEach(s => {
+  addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: s.pos, scale: [0.34, 1.4, 0.34], shininess: 64, spec: 0.72 });
+  sealOrbs[s.id] = addObj(dynamicItems, {
+    mesh: GEO.sphereLow, tex: TEX.white, pos: [s.pos[0], 1.75, s.pos[2]], scale: [0.24, 0.24, 0.24],
+    color: [0.35, 0.42, 0.50], emissive: [0.05, 0.06, 0.08], shininess: 80, spec: 0.8
+  });
+});
+
+// 4 Monumental Wing Portals & Connecting Causeways
+const PORTALS = [
+  { wing: 'orrery', label: 'Enter Zero-G Orrery', pos: [0, 0, -13.2], rotY: 0, color: [0.34, 0.78, 0.76], bridgePos: [0, -0.1, -24.5], bridgeScale: [4.6, 0.28, 22.8] },
+  { wing: 'loom',   label: 'Enter Constellation Loom', pos: [13.2, 0, 0], rotY: Math.PI/2, color: [0.90, 0.72, 0.38], bridgePos: [25.5, -0.1, 0], bridgeScale: [24.8, 0.28, 4.6] },
+  { wing: 'stacks', label: 'Enter Chrono-Stacks', pos: [0, 0, 13.2], rotY: Math.PI, color: [0.86, 0.48, 0.44], bridgePos: [0, -0.1, 25.5], bridgeScale: [4.6, 0.28, 24.8] },
+  { wing: 'nook',   label: 'Enter Quiet Reading Nook', pos: [-13.2, 0, 0], rotY: -Math.PI/2, color: [0.56, 0.76, 0.62], bridgePos: [-25.5, -0.1, 0], bridgeScale: [24.8, 0.28, 4.6] }
+];
+const portalHalos = [];
+PORTALS.forEach(p => {
+  addObj(staticItems, { mesh: GEO.portalArch, tex: TEX.brass, pos: [p.pos[0], 3.0, p.pos[2]], rot: [0, p.rotY, 0], scale: [2.6, 3.0, 2.6], shininess: 72, spec: 0.78 });
+  addObj(staticItems, { mesh: GEO.box, tex: TEX.wood, pos: [p.pos[0]+Math.cos(p.rotY)*2.6, 1.5, p.pos[2]-Math.sin(p.rotY)*2.6], rot: [0, p.rotY, 0], scale: [0.5, 3.0, 0.8] });
+  addObj(staticItems, { mesh: GEO.box, tex: TEX.wood, pos: [p.pos[0]-Math.cos(p.rotY)*2.6, 1.5, p.pos[2]+Math.sin(p.rotY)*2.6], rot: [0, p.rotY, 0], scale: [0.5, 3.0, 0.8] });
+  // Glowing causeway bridge + brass lantern bollards leading the eye outward
+  addObj(staticItems, { mesh: GEO.box, tex: TEX.marble, pos: p.bridgePos, scale: p.bridgeScale, shininess: 48, spec: 0.42 });
+  const isZ = Math.abs(p.bridgePos[2]) > Math.abs(p.bridgePos[0]);
+  const sign = isZ ? Math.sign(p.bridgePos[2]) : Math.sign(p.bridgePos[0]);
+  for (let s = 0; s < 3; s++) {
+    const d = 17 + s * 8;
+    [-2.05, 2.05].forEach(off => {
+      const bx = isZ ? off : sign * d;
+      const bz = isZ ? sign * d : off;
+      addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: [bx, 0.55, bz], scale: [0.09, 1.1, 0.09] });
+      addObj(staticItems, { mesh: GEO.sphereLow, tex: TEX.white, pos: [bx, 1.22, bz], scale: [0.16, 0.16, 0.16], color: p.color, emissive: [p.color[0]*0.85, p.color[1]*0.85, p.color[2]*0.85] });
+    });
+  }
+  // Subtle glowing portal threshold ring
+  const h = addObj(dynamicItems, {
+    mesh: GEO.torus, tex: TEX.white, pos: [p.pos[0], 2.5, p.pos[2]], rot: [Math.PI/2, p.rotY, 0],
+    scale: [1.95, 1.95, 1.95], color: p.color, emissive: [p.color[0]*0.6, p.color[1]*0.6, p.color[2]*0.6], alpha: 0.78
+  });
+  portalHalos.push(h);
+  interactables.push({
+    id: 'portal_' + p.wing, type: 'portal', label: p.label,
+    pos: [p.pos[0], 2.5, p.pos[2]], radius: 2.3,
+    onInteract: () => warpToWing(p.wing)
+  });
+});
+
+// Warm reading lecterns in Rotunda + Floating Codex Books (all 8)
+const codexBooks = [];
+CODEX_ENTRIES.forEach(entry => {
+  if (entry.wing === 'rotunda') {
+    addObj(staticItems, { mesh: GEO.cyl, tex: TEX.wood, pos: [entry.pos[0], 0.65, entry.pos[2]], scale: [0.22, 1.3, 0.22] });
+    addObj(staticItems, { mesh: GEO.box, tex: TEX.brass, pos: [entry.pos[0], 1.25, entry.pos[2]], scale: [0.65, 0.08, 0.5] });
+  }
+  const book = createFloatingBook(entry.pos, entry.color, entry.title, entry);
+  codexBooks.push({ entry, book });
+  interactables.push({
+    id: entry.id, type: 'codex', label: `Read "${entry.title}"`,
+    pos: book.pos, radius: 1.05,
+    onInteract: () => openCodex(entry)
+  });
+});
+
+// ---------- B. NORTH WING — ZERO-G ORRERY (Origin: 0, 2.5, -56) ----------
+const ORRERY_CENTER = [0, 3.2, -56];
+// Observation arrival platform
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.astrolabeFloor, pos: [0, -0.1, -38.5], scale: [4.6, 0.3, 4.6], shininess: 48, spec: 0.45 });
+addObj(staticItems, { mesh: GEO.torus, tex: TEX.brass, pos: [0, 0.1, -38.5], scale: [4.6, 0.7, 4.6] });
+
+const orrerySun = addObj(dynamicItems, {
+  mesh: GEO.sphere, tex: TEX.white, pos: ORRERY_CENTER.slice(), scale: [2.3, 2.3, 2.3],
+  color: [1.0, 0.88, 0.58], emissive: [0.95, 0.70, 0.30], shininess: 10, spec: 0.1
+});
+const orrerySunRing = addObj(dynamicItems, {
+  mesh: GEO.torus, tex: TEX.brass, pos: ORRERY_CENTER.slice(), scale: [3.2, 3.2, 3.2],
+  emissive: [0.35, 0.24, 0.08], shininess: 80, spec: 0.85
+});
+
+const ORRERY_PLANETS = [
+  { name: 'Amber Giant', r: 7.4, speed: 0.34, angle: 0.4, size: 1.15, tex: TEX.planetGas, col: [1,0.95,0.88], target: 2, ring: true },
+  { name: 'Teal Ocean',  r: 11.4, speed: 0.22, angle: 2.3, size: 0.92, tex: TEX.planetTeal, col: [0.9,1,1], target: 1, ring: false },
+  { name: 'Ivory Spire', r: 15.2, speed: 0.15, angle: 4.5, size: 0.78, tex: TEX.marble, col: [0.96,0.92,0.82], target: 0, ring: true }
+];
+// Position all 3 Harmonic Beacons in an elevated unobstructed arc facing the arrival deck
+const BEACON_ARC = [
+  [ORRERY_CENTER[0] - 6.8, ORRERY_CENTER[1] + 4.1, ORRERY_CENTER[2] + 5.8],
+  [ORRERY_CENTER[0],       ORRERY_CENTER[1] + 5.9, ORRERY_CENTER[2] + 2.4],
+  [ORRERY_CENTER[0] + 6.8, ORRERY_CENTER[1] + 4.1, ORRERY_CENTER[2] + 5.8]
+];
+const orreryMeshes = ORRERY_PLANETS.map((p, idx) => {
+  // Razor-smooth brass orbital track lowered beneath the planet rings for zero clipping
+  addObj(staticItems, {
+    mesh: GEO.orbitRing, tex: TEX.brass, pos: [ORRERY_CENTER[0], ORRERY_CENTER[1] - p.size - 0.52, ORRERY_CENTER[2]],
+    scale: [p.r, 1.4, p.r], emissive: [0.14, 0.10, 0.04], shininess: 72, spec: 0.8
+  });
+  const body = addObj(dynamicItems, {
+    mesh: GEO.sphere, tex: p.tex, pos: [0,0,0], scale: [p.size, p.size, p.size], color: p.col, shininess: 32, spec: 0.3
+  });
+  const ring = p.ring ? addObj(dynamicItems, {
+    mesh: GEO.ringFlat, tex: TEX.brass, pos: [0,0,0], rot: [0.34, 0, 0.22], scale: [p.size*1.95, 1, p.size*1.95],
+    color: [0.92, 0.78, 0.56], alpha: 0.78, doubleSided: true
+  }) : null;
+  const beaconPos = BEACON_ARC[idx].slice();
+  const beaconRing = addObj(dynamicItems, {
+    mesh: GEO.torusThick, tex: TEX.white, pos: beaconPos, scale: [1.05, 1.05, 1.05],
+    color: [0.42, 0.72, 0.78], emissive: [0.18, 0.38, 0.42], shininess: 72, spec: 0.8
+  });
+  const beaconCore = addObj(dynamicItems, {
+    mesh: GEO.sphereLow, tex: TEX.white, pos: beaconPos, scale: [0.48, 0.48, 0.48],
+    color: [0.42, 0.72, 0.78], emissive: [0.22, 0.42, 0.48]
+  });
+  const stateIdx = idx;
+  interactables.push({
+    id: 'beacon_' + idx, type: 'beacon', label: `Tune ${p.name} Beacon`,
+    pos: beaconPos, radius: 1.65,
+    onInteract: () => tuneBeacon(stateIdx)
+  });
+  return { p, body, ring, beaconPos, beaconRing, beaconCore };
+});
+
+// Outer observatory dome ribs anchored cleanly onto a monumental equator ring
+addObj(staticItems, {
+  mesh: GEO.orbitRing, tex: TEX.brass, pos: [ORRERY_CENTER[0], -1.5, ORRERY_CENTER[2]],
+  scale: [21, 14, 21], color: [0.76, 0.62, 0.40], emissive: [0.08, 0.06, 0.03], shininess: 60, spec: 0.68
+});
+for (let i=0; i<6; i++) {
+  addObj(staticItems, {
+    mesh: GEO.arch, tex: TEX.brass, pos: [ORRERY_CENTER[0], -1.5, ORRERY_CENTER[2]],
+    rot: [0, i * Math.PI / 3, 0], scale: [21, 18, 21], color: [0.68, 0.56, 0.38], shininess: 48, spec: 0.55
+  });
+}
+
+// ---------- C. EAST WING — CONSTELLATION LOOM (Origin: +54, 0, 0) ----------
+const LOOM_ORIGIN = [54, 0, 0];
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.astrolabeFloor, pos: [41.5, -0.1, 0], scale: [5.4, 0.32, 5.4], shininess: 48, spec: 0.45 });
+addObj(staticItems, { mesh: GEO.torus, tex: TEX.brass, pos: [41.5, 0.1, 0], scale: [5.4, 0.7, 5.4] });
+// Sweeping concentric brass astrolabe rings framing the constellation (facing West toward camera!)
+addObj(staticItems, { mesh: GEO.orbitRing, tex: TEX.brass, pos: [56.2, 3.6, 0], rot: [0, 0, Math.PI/2], scale: [5.6, 8.0, 5.6], color: [0.84, 0.68, 0.44], emissive: [0.10, 0.07, 0.03] });
+addObj(staticItems, { mesh: GEO.orbitRing, tex: TEX.brass, pos: [56.6, 3.6, 0], rot: [0, 0, Math.PI/2], scale: [4.6, 6.0, 4.6], color: [0.62, 0.56, 0.44], emissive: [0.06, 0.05, 0.03] });
+
+// Floating 3D star nodes container (populated dynamically per active constellation)
+const loomNodeMeshes = [];
+for (let i=0; i<7; i++) {
+  const orb = addObj(dynamicItems, {
+    mesh: GEO.sphereLow, tex: TEX.white, pos: [54, -99, 0], scale: [0.34, 0.34, 0.34],
+    color: [0.92, 0.88, 0.72], emissive: [0.55, 0.48, 0.28], shininess: 80, spec: 0.8
+  });
+  const halo = addObj(dynamicItems, {
+    mesh: GEO.torus, tex: TEX.white, pos: [54, -99, 0], rot: [Math.PI/2, Math.PI/2, 0], scale: [0.54, 0.54, 0.54],
+    color: [0.92, 0.78, 0.44], emissive: [0.35, 0.28, 0.12], alpha: 0.8
+  });
+  loomNodeMeshes.push({ orb, halo, worldPos: [54, -99, 0] });
+  const nodeIdx = i;
+  interactables.push({
+    id: 'star_' + i, type: 'star', label: `Connect Star ${i+1}`,
+    pos: loomNodeMeshes[i].worldPos, radius: 1.05,
+    onInteract: () => clickStarNode(nodeIdx)
+  });
+}
+
+// ---------- D. SOUTH WING — CHRONO-STACKS (Origin: 0, 0, +54) ----------
+const STACKS_ORIGIN = [0, 0, 54];
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.astrolabeFloor, pos: [0, -0.1, 46.5], scale: [8.8, 0.34, 8.8], shininess: 46, spec: 0.42 });
+addObj(staticItems, { mesh: GEO.torus, tex: TEX.brass, pos: [0, 0.1, 46.5], scale: [8.8, 0.8, 8.8] });
+// Outer brass orbital gallery ring supporting the monolith bookshelves
+addObj(staticItems, { mesh: GEO.orbitRing, tex: TEX.brass, pos: [0, -0.05, 48.5], scale: [12.6, 12.0, 12.6], emissive: [0.08, 0.06, 0.03] });
+// Brass lectern for Folio VII in Chrono-Stacks
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.wood, pos: [6.4, 0.65, 50.0], scale: [0.22, 1.3, 0.22] });
+addObj(staticItems, { mesh: GEO.box, tex: TEX.brass, pos: [6.4, 1.25, 50.0], scale: [0.65, 0.08, 0.5] });
+
+// Towering floating monolith bookshelves encircling the starwell
+for (let i=0; i<10; i++) {
+  const a = i * (Math.PI * 2 / 10) + 0.3;
+  const dist = 12.6;
+  const h = 11 + (i % 3) * 4.5;
+  addObj(staticItems, {
+    mesh: GEO.box, tex: TEX.bookshelf,
+    pos: [Math.sin(a)*dist, (i%2===0 ? 2.5 : 1.0), 48.5 + Math.cos(a)*dist],
+    rot: [0, a + Math.PI, 0], scale: [4.2, h, 1.0], uvScale: [1, 2]
+  });
+}
+
+// 4 Interactive Chrono-Volumes in semi-circle ahead of player
+const CHRONO_META = [
+  { name: 'Amber Dawn',    pos: [-3.4, 2.3, 50.8], color: [0.92, 0.68, 0.30], freq: 293.66 }, // D4
+  { name: 'Teal Meridian', pos: [-1.15, 2.8, 52.0], color: [0.34, 0.78, 0.76], freq: 369.99 }, // F#4
+  { name: 'Rose Solstice', pos: [ 1.15, 2.8, 52.0], color: [0.88, 0.48, 0.46], freq: 440.00 }, // A4
+  { name: 'Ivory Epoch',   pos: [ 3.4, 2.3, 50.8], color: [0.94, 0.90, 0.78], freq: 587.33 }  // D5
+];
+const chronoBooks = CHRONO_META.map((m, idx) => {
+  addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: [m.pos[0], 0.65, m.pos[2]], scale: [0.32, 1.3, 0.32] });
+  const b = createFloatingBook(m.pos, m.color, m.name, null, true);
+  interactables.push({
+    id: 'chrono_' + idx, type: 'chrono', label: `Echo ${m.name} (${idx+1})`,
+    pos: b.pos, radius: 1.1,
+    onInteract: () => pressChronoBook(idx)
+  });
+  return { meta: m, book: b };
+});
+
+// ---------- E. WEST WING — QUIET READING NOOK (Origin: -52, 0, 0) ----------
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.wood, pos: [-51.5, -0.1, 0], scale: [9.2, 0.34, 9.2], shininess: 30, spec: 0.25 });
+addObj(staticItems, { mesh: GEO.torus, tex: TEX.brass, pos: [-51.5, 0.1, 0], scale: [9.2, 0.8, 9.2] });
+// Cozy curved oak backrest & brass panoramic window frame
+for (let i=0; i<5; i++) {
+  const a = Math.PI/2 + (i - 2) * 0.42;
+  addObj(staticItems, {
+    mesh: GEO.box, tex: TEX.bookshelf,
+    pos: [-51.5 + Math.cos(a)*8.2, 2.2, Math.sin(a)*8.2],
+    rot: [0, -a + Math.PI/2, 0], scale: [3.2, 4.4, 0.7], color: [0.95, 0.86, 0.74]
+  });
+}
+// Panoramic brass observatory arch grounded with plinth pillars on the oak deck
+addObj(staticItems, { mesh: GEO.arch, tex: TEX.brass, pos: [-59.2, 0.0, 0], rot: [0, Math.PI/2, 0], scale: [5.4, 7.6, 5.4] });
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: [-59.2, 0.25, -5.4], scale: [0.42, 0.7, 0.42] });
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: [-59.2, 0.25,  5.4], scale: [0.42, 0.7, 0.42] });
+// Reading Desk & Warm Lantern Lamp
+addObj(staticItems, { mesh: GEO.box, tex: TEX.wood, pos: [-55.8, 0.82, 0], scale: [1.8, 0.12, 4.0], shininess: 34, spec: 0.32 });
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: [-55.8, 0.41, 1.4], scale: [0.1, 0.82, 0.1] });
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: [-55.8, 0.41, -1.4], scale: [0.1, 0.82, 0.1] });
+addObj(staticItems, { mesh: GEO.cyl, tex: TEX.brass, pos: [-55.8, 1.18, 1.1], scale: [0.14, 0.6, 0.14] });
+const nookLamp = addObj(dynamicItems, {
+  mesh: GEO.sphere, tex: TEX.white, pos: [-55.8, 1.56, 1.1], scale: [0.24, 0.28, 0.24],
+  color: [1.0, 0.84, 0.56], emissive: [0.95, 0.68, 0.32]
+});
+// Monumental ringed gas giant outside the Nook window
+const nookGiant = addObj(dynamicItems, {
+  mesh: GEO.sphere, tex: TEX.planetGas, pos: [-112, 9, -6], scale: [24, 24, 24],
+  color: [1.0, 0.94, 0.86], shininess: 10, spec: 0.08
+});
+const nookGiantRing = addObj(dynamicItems, {
+  mesh: GEO.ringFlat, tex: TEX.brass, pos: [-112, 9, -6], rot: [0.28, 0.2, 0.34], scale: [46, 1, 46],
+  color: [0.92, 0.78, 0.58], alpha: 0.76, doubleSided: true
+});
+
+// ---------- F. COSMIC STARFIELD & GOLDEN DUST MOTES ----------
+for (let i=0; i<650; i++) {
+  const u = Math.random()*2-1, th = Math.random()*Math.PI*2;
+  const s = Math.sqrt(1 - u*u);
+  const r = 160 + Math.random()*90;
+  starPoints.pos.push(Math.cos(th)*s*r, u*r, Math.sin(th)*s*r);
+  const warm = Math.random();
+  starPoints.col.push(
+    lerp(0.75, 1.0, warm),
+    lerp(0.86, 0.92, warm),
+    lerp(1.0, 0.72, warm)
+  );
+  starPoints.size.push(0.45 + Math.pow(Math.random(), 2.6) * 2.1);
+}
+const starPosBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, starPosBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(starPoints.pos), gl.STATIC_DRAW);
+const starColBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, starColBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(starPoints.col), gl.STATIC_DRAW);
+const starSizeBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, starSizeBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(starPoints.size), gl.STATIC_DRAW);
+
+// Dynamic golden dust motes + celebration sparks
+const DUST_COUNT = 220;
+const dustPosArr = new Float32Array(DUST_COUNT * 3);
+const dustColArr = new Float32Array(DUST_COUNT * 3);
+const dustSizeArr = new Float32Array(DUST_COUNT);
+for (let i=0; i<DUST_COUNT; i++) {
+  // Cluster motes across the 5 wings
+  const hub = i < 90 ? [0,4,0] : (i < 130 ? ORRERY_CENTER : (i < 165 ? [48,4,0] : (i < 195 ? [0,4,50] : [-51,3.5,0])));
+  dustMotes.push({
+    x: hub[0] + (Math.random()-0.5)*22,
+    y: hub[1] + (Math.random()-0.5)*11,
+    z: hub[2] + (Math.random()-0.5)*22,
+    vy: 0.08 + Math.random()*0.18,
+    phase: Math.random()*Math.PI*2,
+    baseY: hub[1],
+    size: 0.35 + Math.random()*0.55,
+    burst: false
+  });
+  dustColArr[i*3] = 0.96; dustColArr[i*3+1] = 0.80; dustColArr[i*3+2] = 0.48;
+  dustSizeArr[i] = dustMotes[i].size;
+}
+const dustPosBuf = gl.createBuffer();
+const dustColBuf = gl.createBuffer();
+const dustSizeBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, dustColBuf); gl.bufferData(gl.ARRAY_BUFFER, dustColArr, gl.DYNAMIC_DRAW);
+gl.bindBuffer(gl.ARRAY_BUFFER, dustSizeBuf); gl.bufferData(gl.ARRAY_BUFFER, dustSizeArr, gl.STATIC_DRAW);
+
+// Burst sparkles pool
+const SPARK_COUNT = 64;
+const sparks = Array.from({ length: SPARK_COUNT }, () => ({ active: false, x:0,y:-99,z:0, vx:0,vy:0,vz:0, life:0, r:1,g:0.85,b:0.5 }));
+const sparkPosArr = new Float32Array(SPARK_COUNT*3);
+const sparkColArr = new Float32Array(SPARK_COUNT*3);
+const sparkSizeArr = new Float32Array(SPARK_COUNT);
+const sparkPosBuf = gl.createBuffer();
+const sparkColBuf = gl.createBuffer();
+const sparkSizeBuf = gl.createBuffer();
+
+function emitSparks(origin, color=[1,0.85,0.48], count=24) {
+  let n = 0;
+  for (const s of sparks) {
+    if (s.active) continue;
+    s.active = true;
+    s.x = origin[0]; s.y = origin[1]; s.z = origin[2];
+    const th = Math.random()*Math.PI*2, ph = (Math.random()-0.35)*Math.PI;
+    const spd = 2.0 + Math.random()*4.2;
+    s.vx = Math.cos(th)*Math.cos(ph)*spd;
+    s.vy = Math.sin(ph)*spd + 1.8;
+    s.vz = Math.sin(th)*Math.cos(ph)*spd;
+    s.life = 1.0 + Math.random()*0.6;
+    s.r = color[0]; s.g = color[1]; s.b = color[2];
+    if (++n >= count) break;
+  }
+}
+
+// Dynamic line buffers (constellation beams)
+const linePosBuf = gl.createBuffer();
+const lineColBuf = gl.createBuffer();
+
+// =====================================================================
+// 8. GAME STATE & EXPERIENCE LOGIC
+// =====================================================================
+
+const state = {
+  entered: false,
+  wing: 'rotunda',
+  moodIdx: 0,
+  autoTour: false,
+  camPos: [0, 2.2, 9.6],
+  yaw: 0,
+  pitch: -0.05,
+  targetYaw: 0,
+  targetPitch: -0.05,
+  keys: {},
+  touchMove: { up:false, down:false, left:false, right:false },
+  dragging: false,
+  dragMoved: 0,
+  lastPointer: [0, 0],
+  pointerNDC: [0, 0],
+  hovered: null,
+  foundCodex: new Set(),
+  seals: { orrery: false, loom: false, stacks: false, nook: false },
+  finaleActive: false,
+
+  // Orrery mini-game
+  beaconFreq: [0, 0, 1], // target is [2, 1, 0] -> starts misaligned
+
+  // Constellation Loom mini-game
+  constellationIdx: 0,
+  selectedStar: null,
+  wovenEdges: [], // array of "a-b" sorted
+  hintPulse: 0,
+
+  // Chrono-Stacks mini-game
+  stacksLevel: 0, // 0..2 (3 chapters)
+  stacksSequence: [],
+  stacksInput: [],
+  stacksPhase: 'idle', // 'idle' | 'playing' | 'input' | 'complete'
+
+  // Smooth lighting lerp state
+  moodCur: JSON.parse(JSON.stringify(MOODS[0]))
+};
+
+let toastTimer = null;
+function showToast(msg, dur = 3000) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+}
+
+function awardSeal(id, title) {
+  if (state.seals[id]) return;
+  state.seals[id] = true;
+  document.querySelector(`.seal-dot[data-seal="${id}"]`)?.classList.add('lit');
+  audio.sealFanfare();
+  showToast(`✦ ${title} Awakened`);
+  emitSparks([0, 2.2, 0], [1, 0.85, 0.45], 40);
+
+  // Check if all 4 seals are lit!
+  const count = Object.values(state.seals).filter(Boolean).length;
+  if (count === 4 && !state.finaleActive) {
+    state.finaleActive = true;
+    setTimeout(() => {
+      showToast('✦ The Grand Astral Archive is Awakened!', 4800);
+      emitSparks([0, 4.2, 0], [1, 0.92, 0.65], 60);
+    }, 1800);
+  }
+  updateWingHUD();
+}
+
+function warpToWing(wingId) {
+  const target = WING_SPAWNS[wingId];
+  if (!target) return;
+  state.autoTour = false;
+  const veil = document.getElementById('warp-veil');
+  veil.classList.add('flash');
+  audio.warpWhoosh();
+  setTimeout(() => {
+    state.wing = wingId;
+    state.camPos = target.pos.slice();
+    state.yaw = state.targetYaw = target.yaw;
+    state.pitch = state.targetPitch = target.pitch;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.wing === wingId));
+    if (wingId === 'loom') layoutConstellationNodes();
+    updateWingHUD();
+    veil.classList.remove('flash');
+  }, 240);
+}
+
+// --- Experience 1: Codex Reader & Journal ---
+function openCodex(entry) {
+  audio.pageFlip();
+  const isNew = !state.foundCodex.has(entry.id);
+  state.foundCodex.add(entry.id);
+  document.getElementById('codex-counter').textContent = `${state.foundCodex.size}/${CODEX_ENTRIES.length}`;
+  const foundObj = codexBooks.find(c => c.entry.id === entry.id);
+  if (foundObj) { foundObj.book.collected = true; foundObj.book.pulse = 1.0; }
+  if (isNew) {
+    audio.chime(659.25, 1.5, 0.14);
+    emitSparks(entry.pos, entry.color, 26);
+    if (entry.wing === 'nook' && !state.seals.nook) {
+      setTimeout(() => awardSeal('nook', "Keeper's Seal"), 450);
+    }
+  }
+  document.getElementById('codex-kicker').textContent = `Volume · ${WING_SPAWNS[entry.wing].title}`;
+  document.getElementById('codex-title').textContent = entry.title;
+  document.getElementById('codex-meta').textContent = entry.author;
+  document.getElementById('codex-body').textContent = entry.text;
+  document.getElementById('codex-badge').textContent = isNew
+    ? `✦ New Discovery (${state.foundCodex.size}/${CODEX_ENTRIES.length})`
+    : `✦ Archived (${state.foundCodex.size}/${CODEX_ENTRIES.length})`;
+  document.getElementById('codex-modal').classList.add('open');
+  updateWingHUD();
+}
+
+function openJournal() {
+  audio.pageFlip();
+  const sealCount = Object.values(state.seals).filter(Boolean).length;
+  document.getElementById('journal-meta').textContent = `${state.foundCodex.size} of ${CODEX_ENTRIES.length} Astral Volumes Discovered · ${sealCount} of 4 Seals Awakened`;
+  const grid = document.getElementById('journal-grid');
+  grid.innerHTML = '';
+  CODEX_ENTRIES.forEach((e, i) => {
+    const unlocked = state.foundCodex.has(e.id);
+    const btn = document.createElement('button');
+    btn.className = 'journal-item' + (unlocked ? '' : ' locked');
+    btn.innerHTML = `<span>${WING_SPAWNS[e.wing].title}</span><h4>${unlocked ? e.title : 'Unclaimed Folio ' + (i+1)}</h4>`;
+    if (unlocked) btn.onclick = () => { document.getElementById('journal-modal').classList.remove('open'); openCodex(e); };
+    grid.appendChild(btn);
+  });
+  document.getElementById('journal-modal').classList.add('open');
+}
+
+// --- Experience 2: Zero-G Orrery Resonance ---
+const BEACON_NOTES = [261.63, 392.00, 523.25]; // C4, G4, C5
+function tuneBeacon(idx) {
+  if (state.seals.orrery) {
+    audio.chime(523.25, 1.4, 0.14);
+    emitSparks(orreryMeshes[idx].beaconPos, [0.95, 0.80, 0.44], 18);
+    return;
+  }
+  state.beaconFreq[idx] = (state.beaconFreq[idx] + 1) % 3;
+  const f = state.beaconFreq[idx];
+  const matched = f === ORRERY_PLANETS[idx].target;
+  audio.chime(BEACON_NOTES[f], matched ? 1.8 : 0.9, 0.18, matched ? 'triangle' : 'sine');
+  emitSparks(orreryMeshes[idx].beaconPos, matched ? [0.96, 0.82, 0.44] : [0.38, 0.78, 0.82], matched ? 28 : 12);
+
+  if (matched) showToast(`${ORRERY_PLANETS[idx].name} locked in Golden Resonance`);
+  else showToast(`${ORRERY_PLANETS[idx].name} tuned to Harmonic ${f + 1}`);
+
+  const allMatch = ORRERY_PLANETS.every((p, i) => state.beaconFreq[i] === p.target);
+  if (allMatch) {
+    setTimeout(() => awardSeal('orrery', 'Orrery Seal'), 320);
+  }
+  updateWingHUD();
+}
+
+// --- Experience 3: Constellation Loom ---
+function edgeKey(a, b) { return a < b ? `${a}-${b}` : `${b}-${a}`; }
+
+function layoutConstellationNodes() {
+  const c = CONSTELLATIONS[state.constellationIdx];
+  loomNodeMeshes.forEach((m, i) => {
+    if (i < c.nodes.length) {
+      const n = c.nodes[i];
+      // Rotate into East Wing plane facing west toward the balcony
+      m.worldPos[0] = LOOM_ORIGIN[0] + n[2];
+      m.worldPos[1] = LOOM_ORIGIN[1] + n[1];
+      m.worldPos[2] = LOOM_ORIGIN[2] - n[0];
+    } else {
+      m.worldPos[0] = LOOM_ORIGIN[0]; m.worldPos[1] = -99; m.worldPos[2] = LOOM_ORIGIN[2];
+    }
+  });
+}
+layoutConstellationNodes();
+
+function clickStarNode(idx) {
+  const c = CONSTELLATIONS[state.constellationIdx];
+  if (idx >= c.nodes.length || state.seals.loom) return;
+  const note = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0][idx];
+
+  if (state.selectedStar === null) {
+    state.selectedStar = idx;
+    audio.chime(note, 0.9, 0.14);
+    emitSparks(loomNodeMeshes[idx].worldPos, [0.95, 0.85, 0.55], 8);
+    return;
+  }
+  if (state.selectedStar === idx) {
+    state.selectedStar = null;
+    return;
+  }
+
+  const key = edgeKey(state.selectedStar, idx);
+  const valid = c.edges.some(([a, b]) => edgeKey(a, b) === key);
+  if (valid && !state.wovenEdges.includes(key)) {
+    state.wovenEdges.push(key);
+    audio.chime(note * 1.25, 1.5, 0.17, 'triangle');
+    emitSparks(loomNodeMeshes[idx].worldPos, [0.96, 0.82, 0.44], 18);
+    state.selectedStar = idx;
+
+    if (state.wovenEdges.length === c.edges.length) {
+      showToast(`✦ ${c.name} Restored!`);
+      audio.sealFanfare();
+      state.selectedStar = null;
+      setTimeout(() => {
+        if (state.constellationIdx < CONSTELLATIONS.length - 1) {
+          state.constellationIdx++;
+          state.wovenEdges = [];
+          layoutConstellationNodes();
+        } else {
+          awardSeal('loom', "Cartographer's Seal");
+        }
+        updateWingHUD();
+      }, 1200);
+    }
+  } else if (!valid) {
+    audio.errorTone();
+    state.selectedStar = idx;
+    showToast('Try another star — press Hint to illuminate the pattern', 2200);
+  } else {
+    state.selectedStar = idx;
+  }
+  updateWingHUD();
+}
+
+// --- Experience 4: Chrono-Stacks Memory Game ---
+function startChronoGame() {
+  if (state.stacksPhase === 'playing') return;
+  const lengths = [3, 4, 5];
+  const len = lengths[state.stacksLevel] || 3;
+  state.stacksSequence = Array.from({ length: len }, () => Math.floor(Math.random() * 4));
+  state.stacksInput = [];
+  state.stacksPhase = 'playing';
+  updateWingHUD();
+
+  state.stacksSequence.forEach((bIdx, step) => {
+    setTimeout(() => {
+      if (state.wing !== 'stacks' && state.stacksPhase !== 'playing') return;
+      pulseChronoBook(bIdx);
+      if (step === state.stacksSequence.length - 1) {
+        setTimeout(() => {
+          state.stacksPhase = 'input';
+          showToast('Your turn — repeat the harmonic echo', 2000);
+          updateWingHUD();
+        }, 560);
+      }
+    }, 520 + step * 720);
+  });
+}
+
+function pulseChronoBook(idx) {
+  const cb = chronoBooks[idx];
+  cb.book.pulse = 1.0;
+  audio.chime(cb.meta.freq, 1.1, 0.2, 'triangle');
+  emitSparks(cb.book.pos, cb.meta.color, 14);
+}
+
+function pressChronoBook(idx) {
+  pulseChronoBook(idx);
+  if (state.stacksPhase !== 'input') return;
+  const expected = state.stacksSequence[state.stacksInput.length];
+  if (idx === expected) {
+    state.stacksInput.push(idx);
+    if (state.stacksInput.length === state.stacksSequence.length) {
+      if (state.stacksLevel < 2) {
+        state.stacksLevel++;
+        state.stacksPhase = 'idle';
+        showToast(`✦ Chapter ${state.stacksLevel} Restored! Next echo ready.`);
+        setTimeout(startChronoGame, 1100);
+      } else {
+        state.stacksPhase = 'complete';
+        awardSeal('stacks', 'Chrono Seal');
+      }
+    }
+  } else {
+    audio.errorTone();
+    state.stacksInput = [];
+    state.stacksPhase = 'idle';
+    showToast('The echo drifted — click Begin Echo to listen again');
+  }
+  updateWingHUD();
+}
+
+// --- Wing HUD Panel Updater ---
+function updateWingHUD() {
+  const info = WING_SPAWNS[state.wing];
+  document.getElementById('wc-kicker').textContent = info.kicker;
+  document.getElementById('wc-title').textContent = info.title;
+  document.getElementById('wc-desc').textContent = info.desc;
+  const status = document.getElementById('wc-status');
+  const prow = document.getElementById('wc-progress-row');
+  const plabel = document.getElementById('wc-progress-label');
+  const pfill = document.getElementById('wc-progress-fill');
+  const ctrl = document.getElementById('wc-controls');
+  ctrl.innerHTML = '';
+
+  if (state.wing === 'rotunda') {
+    const sc = Object.values(state.seals).filter(Boolean).length;
+    status.textContent = sc === 4 ? 'Awakened' : `${sc}/4 Seals`;
+    prow.style.display = 'flex';
+    plabel.textContent = `${state.foundCodex.size}/${CODEX_ENTRIES.length} Volumes`;
+    pfill.style.width = `${(state.foundCodex.size / CODEX_ENTRIES.length) * 100}%`;
+    ctrl.innerHTML = `
+      <button class="mini-btn" id="act-journal">Open Journal</button>
+      <button class="mini-btn ${state.autoTour ? 'active' : ''}" id="act-tour">${state.autoTour ? 'Stop Tour' : 'Cinematic Tour'}</button>
+    `;
+    document.getElementById('act-journal').onclick = openJournal;
+    document.getElementById('act-tour').onclick = () => { state.autoTour = !state.autoTour; updateWingHUD(); };
+  }
+  else if (state.wing === 'orrery') {
+    const matched = ORRERY_PLANETS.filter((p, i) => state.beaconFreq[i] === p.target).length;
+    status.textContent = state.seals.orrery ? 'Seal Lit' : 'Unaligned';
+    prow.style.display = 'flex';
+    plabel.textContent = `${matched}/3 Aligned`;
+    pfill.style.width = `${(matched / 3) * 100}%`;
+    ORRERY_PLANETS.forEach((p, i) => {
+      const ok = state.beaconFreq[i] === p.target;
+      const b = document.createElement('button');
+      b.className = 'mini-btn ' + (ok ? 'active' : 'teal');
+      b.textContent = `${p.name.split(' ')[0]} ${ok ? '✦' : '· ' + (state.beaconFreq[i]+1)}`;
+      b.onclick = () => tuneBeacon(i);
+      ctrl.appendChild(b);
+    });
+  }
+  else if (state.wing === 'loom') {
+    const c = CONSTELLATIONS[state.constellationIdx];
+    status.textContent = state.seals.loom ? 'Seal Lit' : `${state.constellationIdx + 1}/3`;
+    document.getElementById('wc-desc').textContent = state.seals.loom
+      ? 'All three astral myths glow golden across the amphitheater.'
+      : `${c.name}: ${c.hint}`;
+    prow.style.display = 'flex';
+    plabel.textContent = `${state.wovenEdges.length}/${c.edges.length} Beams`;
+    pfill.style.width = `${(state.wovenEdges.length / c.edges.length) * 100}%`;
+    ctrl.innerHTML = `
+      <button class="mini-btn" id="act-hint">Show Pattern Hint</button>
+      <button class="mini-btn" id="act-clear">Clear Selection</button>
+    `;
+    document.getElementById('act-hint').onclick = () => { state.hintPulse = 3.6; audio.chime(739.99, 1.2, 0.1); showToast('Target constellation lines illuminated briefly', 2200); };
+    document.getElementById('act-clear').onclick = () => { state.selectedStar = null; };
+  }
+  else if (state.wing === 'stacks') {
+    status.textContent = state.seals.stacks ? 'Seal Lit' : `Chapter ${state.stacksLevel + 1}/3`;
+    prow.style.display = 'flex';
+    plabel.textContent = state.stacksPhase === 'input'
+      ? `${state.stacksInput.length}/${state.stacksSequence.length} Notes`
+      : (state.seals.stacks ? 'Complete' : `Ready (${[3,4,5][state.stacksLevel]} notes)`);
+    pfill.style.width = state.seals.stacks ? '100%' : `${((state.stacksLevel + (state.stacksInput.length / Math.max(1, state.stacksSequence.length))) / 3) * 100}%`;
+    const btn = document.createElement('button');
+    btn.className = 'mini-btn rose';
+    btn.textContent = state.stacksPhase === 'playing' ? 'Listening...' : (state.seals.stacks ? 'Replay Echo' : 'Begin Echo');
+    btn.onclick = () => { if (state.seals.stacks) { state.stacksLevel = 0; state.seals.stacks = true; } startChronoGame(); };
+    ctrl.appendChild(btn);
+    CHRONO_META.forEach((m, i) => {
+      const b = document.createElement('button');
+      b.className = 'mini-btn';
+      b.textContent = `${i+1}`;
+      b.title = m.name;
+      b.onclick = () => pressChronoBook(i);
+      ctrl.appendChild(b);
+    });
+  }
+  else if (state.wing === 'nook') {
+    status.textContent = state.seals.nook ? 'Seal Lit' : MOODS[state.moodIdx].name;
+    prow.style.display = 'none';
+    MOODS.forEach((m, idx) => {
+      const b = document.createElement('button');
+      b.className = 'mini-btn' + (state.moodIdx === idx ? ' active' : '');
+      b.textContent = m.name.split(' ')[0];
+      b.onclick = () => { state.moodIdx = idx; updateWingHUD(); };
+      ctrl.appendChild(b);
+    });
+    const padBtn = document.createElement('button');
+    padBtn.className = 'mini-btn' + (audio.padEnabled ? ' active' : '');
+    padBtn.textContent = 'Pad';
+    padBtn.onclick = () => { if (!audio.ctx) audio.init(); audio.padEnabled = !audio.padEnabled; audio.syncPad(); updateWingHUD(); };
+    ctrl.appendChild(padBtn);
+    const clkBtn = document.createElement('button');
+    clkBtn.className = 'mini-btn' + (audio.clockEnabled ? ' active' : '');
+    clkBtn.textContent = 'Clock';
+    clkBtn.onclick = () => { if (!audio.ctx) audio.init(); audio.clockEnabled = !audio.clockEnabled; updateWingHUD(); };
+    ctrl.appendChild(clkBtn);
+  }
+}
+
+// =====================================================================
+// 9. INPUT HANDLING (Smooth Drag Look + Raycast Clicking + Keys)
+// =====================================================================
+
+const vpMat = new Float32Array(16);
+const viewMat = new Float32Array(16);
+const projMat = new Float32Array(16);
+const invVPMat = new Float32Array(16);
+
+function pickInteractable(ndcX, ndcY) {
+  if (!invVPMat) return null;
+  const p0 = mulMat4Vec4(invVPMat, [ndcX, ndcY, -1, 1]);
+  const p1 = mulMat4Vec4(invVPMat, [ndcX, ndcY,  1, 1]);
+  const o = [p0[0]/p0[3], p0[1]/p0[3], p0[2]/p0[3]];
+  const d = norm3([p1[0]/p1[3]-o[0], p1[1]/p1[3]-o[1], p1[2]/p1[3]-o[2]]);
+
+  let best = null, bestT = 42;
+  for (const item of interactables) {
+    if (item.pos[1] < -50) continue;
+    const oc = [o[0]-item.pos[0], o[1]-item.pos[1], o[2]-item.pos[2]];
+    const b = dot3(oc, d);
+    const c = dot3(oc, oc) - item.radius * item.radius;
+    const disc = b*b - c;
+    if (disc < 0) continue;
+    const t = -b - Math.sqrt(disc);
+    if (t > 0.3 && t < bestT) { bestT = t; best = item; }
+  }
+  return best;
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state.entered) return;
+  if (!audio.ctx) audio.init();
+  state.dragging = true;
+  state.dragMoved = 0;
+  state.lastPointer = [e.clientX, e.clientY];
+  state.autoTour = false;
+});
+window.addEventListener('pointermove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  state.pointerNDC = [
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    1 - ((e.clientY - rect.top) / rect.height) * 2
+  ];
+  if (state.dragging && state.entered) {
+    const dx = e.clientX - state.lastPointer[0];
+    const dy = e.clientY - state.lastPointer[1];
+    state.lastPointer = [e.clientX, e.clientY];
+    state.dragMoved += Math.abs(dx) + Math.abs(dy);
+    state.targetYaw += dx * 0.0052;
+    state.targetPitch = clamp(state.targetPitch - dy * 0.0042, -1.15, 1.15);
+  }
+});
+window.addEventListener('pointerup', (e) => {
+  if (!state.dragging) return;
+  state.dragging = false;
+  if (state.entered && state.dragMoved < 9) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = 1 - ((e.clientY - rect.top) / rect.height) * 2;
+    const hit = pickInteractable(nx, ny);
+    if (hit) hit.onInteract();
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'escape') {
+    document.getElementById('codex-modal').classList.remove('open');
+    document.getElementById('journal-modal').classList.remove('open');
+    return;
+  }
+  state.keys[k] = true;
+  if (!state.entered) return;
+  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) state.autoTour = false;
+  if (k === 'e') {
+    const hit = pickInteractable(0, 0) || state.hovered;
+    if (hit) hit.onInteract();
+  }
+  if (state.wing === 'stacks' && ['1','2','3','4'].includes(k)) {
+    pressChronoBook(parseInt(k, 10) - 1);
+  }
+});
+window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
+
+// Touch pad bindings
+document.querySelectorAll('.pad-btn').forEach(btn => {
+  const dir = btn.dataset.key;
+  const set = (v) => { state.touchMove[dir] = v; state.autoTour = false; };
+  btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); set(true); });
+  btn.addEventListener('pointerup', () => set(false));
+  btn.addEventListener('pointerleave', () => set(false));
+});
+
+// UI Buttons
+function enterLibrary(wing = 'rotunda') {
+  audio.init();
+  state.entered = true;
+  document.getElementById('title-screen').classList.add('hidden');
+  document.getElementById('hud-top').classList.add('visible');
+  document.getElementById('wing-card').classList.add('visible');
+  document.getElementById('controls-hint').classList.add('visible');
+  document.getElementById('reticle').classList.add('visible');
+  document.getElementById('touch-pad').classList.add('visible');
+  warpToWing(wing);
+  audio.chime(440, 2.0, 0.14);
+}
+document.getElementById('btn-enter').onclick = () => enterLibrary('rotunda');
+document.querySelectorAll('.wing-chip').forEach(b => b.onclick = () => enterLibrary(b.dataset.startWing));
+document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => { if (!state.entered) enterLibrary(b.dataset.wing); else warpToWing(b.dataset.wing); });
+document.getElementById('btn-journal').onclick = openJournal;
+document.getElementById('btn-mood').onclick = () => {
+  state.moodIdx = (state.moodIdx + 1) % MOODS.length;
+  showToast(`Lighting: ${MOODS[state.moodIdx].name}`, 2000);
+  updateWingHUD();
+};
+document.getElementById('btn-audio').onclick = () => {
+  const on = audio.toggle();
+  document.getElementById('audio-icon-on').style.display = on ? 'block' : 'none';
+  document.getElementById('audio-icon-off').style.display = on ? 'none' : 'block';
+  showToast(on ? 'Ambient Soundscape Active' : 'Soundscape Muted', 1800);
+};
+document.getElementById('codex-close').onclick = () => document.getElementById('codex-modal').classList.remove('open');
+document.getElementById('codex-done').onclick = () => document.getElementById('codex-modal').classList.remove('open');
+document.getElementById('journal-close').onclick = () => document.getElementById('journal-modal').classList.remove('open');
+document.getElementById('codex-modal').addEventListener('click', e => { if (e.target.id === 'codex-modal') e.target.classList.remove('open'); });
+document.getElementById('journal-modal').addEventListener('click', e => { if (e.target.id === 'journal-modal') e.target.classList.remove('open'); });
+
+// =====================================================================
+// 10. COMPASS RENDERER (Canvas 2D)
+// =====================================================================
+
+const compassCanvas = document.getElementById('compass');
+const cctx = compassCanvas.getContext('2d');
+function drawCompass() {
+  const w = compassCanvas.width, h = compassCanvas.height, cx = w/2, cy = h/2, r = 36;
+  cctx.clearRect(0, 0, w, h);
+  cctx.save(); cctx.translate(cx, cy);
+  cctx.strokeStyle = 'rgba(228, 190, 122, 0.35)'; cctx.lineWidth = 2;
+  cctx.beginPath(); cctx.arc(0, 0, r, 0, Math.PI*2); cctx.stroke();
+
+  cctx.rotate(-state.yaw);
+  const dirs = [
+    { a: -Math.PI/2, label: 'N', col: state.seals.orrery ? '#e4be7a' : '#58c2bc' },
+    { a: 0,          label: 'E', col: state.seals.loom   ? '#e4be7a' : '#f5ecd8' },
+    { a: Math.PI/2,  label: 'S', col: state.seals.stacks ? '#e4be7a' : '#d98276' },
+    { a: Math.PI,    label: 'W', col: state.seals.nook   ? '#e4be7a' : '#8fb89e' }
+  ];
+  cctx.font = '600 13px system-ui, sans-serif';
+  cctx.textAlign = 'center'; cctx.textBaseline = 'middle';
+  dirs.forEach(d => {
+    cctx.fillStyle = d.col;
+    cctx.fillText(d.label, Math.cos(d.a)*24, Math.sin(d.a)*24);
+  });
+  cctx.restore();
+
+  // Fixed heading chevron
+  cctx.fillStyle = '#e4be7a';
+  cctx.beginPath(); cctx.moveTo(cx, cy-11); cctx.lineTo(cx+6, cy+5); cctx.lineTo(cx, cy+1); cctx.lineTo(cx-6, cy+5); cctx.closePath(); cctx.fill();
+}
+
+// =====================================================================
+// 11. MAIN RENDER & SIMULATION LOOP
+// =====================================================================
+
+let lastTime = performance.now();
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+function resize() {
+  const w = Math.floor(window.innerWidth * dpr);
+  const h = Math.floor(window.innerHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h;
+  }
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function bindAttrib(loc, buf, size) {
+  if (loc === undefined || loc === null || loc < 0) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+}
+
+function drawMeshObj(o) {
+  gl.uniformMatrix4fv(WL.u.uModel, false, o.mat);
+  gl.uniformMatrix3fv(WL.u.uNormalMat, false, o.nmat);
+  gl.uniform2f(WL.u.uUVScale, o.uvScale[0], o.uvScale[1]);
+  gl.uniform3fv(WL.u.uColor, o.color);
+  gl.uniform3fv(WL.u.uEmissive, o.emissive);
+  gl.uniform1f(WL.u.uShininess, o.shininess);
+  gl.uniform1f(WL.u.uSpecStrength, o.spec);
+  gl.uniform1f(WL.u.uAlpha, o.alpha);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, o.tex);
+  if (o.doubleSided) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
+
+  bindAttrib(WL.a.aPos, o.mesh.pos, 3);
+  bindAttrib(WL.a.aNorm, o.mesh.norm, 3);
+  bindAttrib(WL.a.aUV, o.mesh.uv, 2);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.mesh.idx);
+  gl.drawElements(gl.TRIANGLES, o.mesh.count, gl.UNSIGNED_SHORT, 0);
+}
+
+function render(now) {
+  const dt = Math.min((now - lastTime) * 0.001, 0.05);
+  lastTime = now;
+  const t = now * 0.001;
+
+  // --- Camera Update ---
+  if (!state.entered) {
+    // Serene live cinematic orbit on Title Screen looking inward at the Astrolabe
+    const a = t * 0.14;
+    state.camPos = [Math.sin(a) * 10.2, 3.6 + Math.sin(t * 0.28) * 0.5, Math.cos(a) * 10.2];
+    state.yaw = -a;
+    state.pitch = -0.08;
+    state.targetYaw = state.yaw;
+    state.targetPitch = state.pitch;
+  } else if (state.autoTour) {
+    const a = t * 0.16;
+    state.camPos[0] = Math.sin(a) * 9.8;
+    state.camPos[1] = 2.9 + Math.sin(t * 0.35) * 0.7;
+    state.camPos[2] = Math.cos(a) * 9.8;
+    state.targetYaw = -a;
+    state.targetPitch = -0.05;
+    state.yaw = state.targetYaw;
+    state.pitch = lerp(state.pitch, state.targetPitch, dt * 4);
+  } else {
+    state.yaw = lerp(state.yaw, state.targetYaw, Math.min(1, dt * 12));
+    state.pitch = lerp(state.pitch, state.targetPitch, Math.min(1, dt * 12));
+
+    const fx = Math.sin(state.yaw) * Math.cos(state.pitch);
+    const fy = Math.sin(state.pitch);
+    const fz = -Math.cos(state.yaw) * Math.cos(state.pitch);
+    const rx = Math.cos(state.yaw), rz = Math.sin(state.yaw);
+
+    const k = state.keys, tm = state.touchMove;
+    const fwd = (k['w'] || k['arrowup'] || tm.up ? 1 : 0) - (k['s'] || k['arrowdown'] || tm.down ? 1 : 0);
+    const strafe = (k['d'] || k['arrowright'] || tm.right ? 1 : 0) - (k['a'] || k['arrowleft'] || tm.left ? 1 : 0);
+    const upDown = (k[' '] || k['q'] ? 1 : 0) - (k['shift'] ? 1 : 0);
+    const speed = state.wing === 'orrery' ? 8.5 : 6.8;
+
+    const zeroG = WING_SPAWNS[state.wing].zeroG;
+    if (fwd !== 0) {
+      state.camPos[0] += fx * fwd * speed * dt;
+      state.camPos[2] += fz * fwd * speed * dt;
+      if (zeroG) state.camPos[1] += fy * fwd * speed * dt;
+    }
+    if (strafe !== 0) {
+      state.camPos[0] += rx * strafe * speed * dt;
+      state.camPos[2] += rz * strafe * speed * dt;
+    }
+    if (upDown !== 0) {
+      state.camPos[1] += upDown * speed * 0.72 * dt;
+    }
+    state.camPos[1] = clamp(state.camPos[1], zeroG ? -4.5 : 1.5, 16.0);
+    // Gentle world boundary
+    state.camPos[0] = clamp(state.camPos[0], -62, 62);
+    state.camPos[2] = clamp(state.camPos[2], -74, 62);
+  }
+
+  // Smoothly interpolate lighting mood
+  const targetMood = MOODS[state.moodIdx];
+  const ml = Math.min(1, dt * 1.8);
+  ['skyTop','skyMid','skyHorizon','nebulaA','nebulaB','fogColor','sunColor','hemiTop','hemiBot'].forEach(key => {
+    lerp3(state.moodCur[key], state.moodCur[key], targetMood[key], ml);
+  });
+  state.moodCur.fogDensity = lerp(state.moodCur.fogDensity, targetMood.fogDensity, ml);
+  state.moodCur.ambient = lerp(state.moodCur.ambient, targetMood.ambient, ml);
+  lerp3(state.moodCur.sunDir, state.moodCur.sunDir, targetMood.sunDir, ml);
+
+  // Camera matrices
+  const eye = state.camPos;
+  const look = [
+    eye[0] + Math.sin(state.yaw) * Math.cos(state.pitch),
+    eye[1] + Math.sin(state.pitch),
+    eye[2] - Math.cos(state.yaw) * Math.cos(state.pitch)
+  ];
+  mat4Perspective(projMat, 0.94, canvas.width / Math.max(1, canvas.height), 0.2, 420);
+  mat4LookAt(viewMat, eye, look, [0, 1, 0]);
+  mat4Mul(vpMat, projMat, viewMat);
+  mat4Invert(invVPMat, vpMat);
+
+  // --- Update Dynamic Scene Elements ---
+  const astroSpd = state.finaleActive ? 1.8 : 0.45;
+  astrolabeRings[0].rot = [0.42, t * 0.42 * astroSpd, 0.2];
+  astrolabeRings[1].rot = [t * 0.65 * astroSpd, -0.5, 0.6];
+  astrolabeRings[2].rot = [-0.35, t * 0.9 * astroSpd, t * 0.45 * astroSpd];
+  astrolabeRings.forEach(r => { mat4FromTRS(r.mat, r.pos, r.rot, r.scale); mat3NormalFromMat4(r.nmat, r.mat); });
+
+  const coreScale = 0.42 + (state.finaleActive ? 0.22 + Math.sin(t*3)*0.08 : Math.sin(t*2)*0.04);
+  astrolabeCore.scale = [coreScale, coreScale, coreScale];
+  mat4FromTRS(astrolabeCore.mat, astrolabeCore.pos, [0, t, 0], astrolabeCore.scale);
+  if (state.finaleActive) {
+    const bs = 0.62 + Math.sin(t*2.6)*0.1;
+    finaleBeam.scale = [bs, 14, bs];
+  }
+  mat4FromTRS(finaleBeam.mat, finaleBeam.pos, [0, t*0.3, 0], finaleBeam.scale);
+
+  // Seal orbs glow when awakened
+  SEAL_INFO.forEach(s => {
+    const orb = sealOrbs[s.id];
+    const lit = state.seals[s.id];
+    orb.pos[1] = 1.75 + Math.sin(t * 2 + s.pos[0]) * (lit ? 0.14 : 0.04);
+    orb.color = lit ? s.col : [0.3, 0.36, 0.44];
+    orb.emissive = lit ? [s.col[0]*0.9, s.col[1]*0.9, s.col[2]*0.9] : [0.05, 0.06, 0.09];
+    mat4FromTRS(orb.mat, orb.pos, [0, t, 0], orb.scale);
+  });
+
+  // Portal rings softly breathe
+  portalHalos.forEach((h, i) => {
+    const s = 1.92 + Math.sin(t * 2.1 + i * 1.4) * 0.08;
+    h.scale = [s, s, s];
+    mat4FromTRS(h.mat, h.pos, h.rot, h.scale);
+  });
+
+  // Floating Codex Books
+  codexBooks.forEach(({ book }) => updateFloatingBook(book, t));
+  chronoBooks.forEach(({ book }) => updateFloatingBook(book, t, Math.PI));
+
+  // Orrery Planets & Resonance Beacons
+  orrerySunRing.rot = [0.4, t * 0.3, 0.25];
+  mat4FromTRS(orrerySunRing.mat, orrerySunRing.pos, orrerySunRing.rot, orrerySunRing.scale);
+  orreryMeshes.forEach((om, i) => {
+    const speedMult = state.seals.orrery ? 1.8 : 1.0;
+    const a = om.p.angle + t * om.p.speed * speedMult;
+    const px = ORRERY_CENTER[0] + Math.cos(a) * om.p.r;
+    const pz = ORRERY_CENTER[2] + Math.sin(a) * om.p.r;
+    om.body.pos = [px, ORRERY_CENTER[1], pz];
+    om.body.rot = [0, t * 0.45, 0];
+    mat4FromTRS(om.body.mat, om.body.pos, om.body.rot, om.body.scale);
+    mat3NormalFromMat4(om.body.nmat, om.body.mat);
+    if (om.ring) {
+      om.ring.pos = [px, ORRERY_CENTER[1], pz];
+      mat4FromTRS(om.ring.mat, om.ring.pos, om.ring.rot, om.ring.scale);
+      mat3NormalFromMat4(om.ring.nmat, om.ring.mat);
+    }
+    const matched = state.beaconFreq[i] === om.p.target;
+    const col = matched ? [0.98, 0.80, 0.36] : (state.beaconFreq[i] === 0 ? [0.36, 0.72, 0.88] : [0.88, 0.50, 0.46]);
+    om.beaconCore.color = col;
+    om.beaconCore.emissive = [col[0]*0.7, col[1]*0.7, col[2]*0.7];
+    om.beaconRing.color = col;
+    om.beaconRing.emissive = [col[0]*0.5, col[1]*0.5, col[2]*0.5];
+    om.beaconRing.rot = [t * (matched ? 1.8 : 0.7), t * 0.9, 0.4];
+    mat4FromTRS(om.beaconRing.mat, om.beaconPos, om.beaconRing.rot, om.beaconRing.scale);
+    mat4FromTRS(om.beaconCore.mat, om.beaconPos, [0,0,0], om.beaconCore.scale);
+  });
+
+  // Constellation Loom star nodes
+  if (state.hintPulse > 0) state.hintPulse = Math.max(0, state.hintPulse - dt);
+  loomNodeMeshes.forEach((m, i) => {
+    const active = i < CONSTELLATIONS[state.constellationIdx].nodes.length;
+    const sel = state.selectedStar === i;
+    const s = active ? (sel ? 0.48 : 0.32 + Math.sin(t*3 + i)*0.04) : 0.01;
+    m.orb.pos = m.worldPos;
+    m.orb.scale = [s, s, s];
+    m.orb.emissive = sel ? [0.98, 0.82, 0.36] : [0.72, 0.62, 0.38];
+    mat4FromTRS(m.orb.mat, m.orb.pos, [0,0,0], m.orb.scale);
+    m.halo.pos = m.worldPos;
+    m.halo.rot = [t * 0.6 + i, Math.PI/2, Math.PI/2];
+    m.halo.scale = active ? (sel ? [0.82,0.82,0.82] : [0.52,0.52,0.52]) : [0.01,0.01,0.01];
+    mat4FromTRS(m.halo.mat, m.halo.pos, m.halo.rot, m.halo.scale);
+  });
+
+  // Nook ringed giant slow spin
+  nookGiant.rot = [0, t * 0.018, 0.14];
+  mat4FromTRS(nookGiant.mat, nookGiant.pos, nookGiant.rot, nookGiant.scale);
+  mat3NormalFromMat4(nookGiant.nmat, nookGiant.mat);
+  nookGiantRing.rot = [0.28, 0.2 + t * 0.008, 0.34];
+  mat4FromTRS(nookGiantRing.mat, nookGiantRing.pos, nookGiantRing.rot, nookGiantRing.scale);
+  nookLamp.emissive = [0.95 + Math.sin(t*4)*0.06, 0.68, 0.32];
+
+  // Update Dust Motes
+  for (let i=0; i<DUST_COUNT; i++) {
+    const m = dustMotes[i];
+    m.y += m.vy * dt * 0.65;
+    if (m.y > m.baseY + 7) m.y = m.baseY - 4;
+    dustPosArr[i*3]   = m.x + Math.sin(t*0.5 + m.phase) * 0.45;
+    dustPosArr[i*3+1] = m.y;
+    dustPosArr[i*3+2] = m.z + Math.cos(t*0.4 + m.phase) * 0.45;
+  }
+
+  // Update Burst Sparks
+  for (let i=0; i<SPARK_COUNT; i++) {
+    const s = sparks[i];
+    if (s.active) {
+      s.life -= dt * 0.9;
+      s.vy -= 3.2 * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      if (s.life <= 0) { s.active = false; s.y = -99; }
+    }
+    sparkPosArr[i*3]=s.x; sparkPosArr[i*3+1]=s.y; sparkPosArr[i*3+2]=s.z;
+    sparkColArr[i*3]=s.r*Math.max(0,s.life); sparkColArr[i*3+1]=s.g*Math.max(0,s.life); sparkColArr[i*3+2]=s.b*Math.max(0,s.life);
+    sparkSizeArr[i]=s.active ? 1.1*s.life : 0.0;
+  }
+
+  // Update hover picking prompt
+  if (state.entered && !state.dragging) {
+    const hit = pickInteractable(state.pointerNDC[0], state.pointerNDC[1]);
+    state.hovered = hit;
+    const hp = document.getElementById('hover-prompt');
+    const ret = document.getElementById('reticle');
+    if (hit) {
+      document.getElementById('hover-text').textContent = hit.label;
+      hp.classList.add('show');
+      ret.classList.add('active');
+      canvas.classList.add('pointer-hover');
+    } else {
+      hp.classList.remove('show');
+      ret.classList.remove('active');
+      canvas.classList.remove('pointer-hover');
+    }
+  }
+
+  // ---- Clear & Draw Skybox ----
+  gl.clearColor(state.moodCur.skyTop[0], state.moodCur.skyTop[1], state.moodCur.skyTop[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+
+  // Skybox centered on camera (translation stripped)
+  const skyView = new Float32Array(viewMat);
+  skyView[12] = 0; skyView[13] = 0; skyView[14] = 0;
+  const skyVP = new Float32Array(16);
+  mat4Mul(skyVP, projMat, skyView);
+
+  gl.useProgram(skyProg);
+  gl.depthFunc(gl.LEQUAL);
+  gl.depthMask(false);
+  gl.disable(gl.CULL_FACE);
+  gl.uniformMatrix4fv(SL.u.uVP, false, skyVP);
+  gl.uniform1f(SL.u.uTime, t);
+  gl.uniform3fv(SL.u.uSkyTop, state.moodCur.skyTop);
+  gl.uniform3fv(SL.u.uSkyMid, state.moodCur.skyMid);
+  gl.uniform3fv(SL.u.uSkyHorizon, state.moodCur.skyHorizon);
+  gl.uniform3fv(SL.u.uNebulaA, state.moodCur.nebulaA);
+  gl.uniform3fv(SL.u.uNebulaB, state.moodCur.nebulaB);
+  bindAttrib(SL.a.aPos, GEO.skySphere.pos, 3);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GEO.skySphere.idx);
+  gl.drawElements(gl.TRIANGLES, GEO.skySphere.count, gl.UNSIGNED_SHORT, 0);
+
+  // Distant twinkling starfield
+  gl.useProgram(glowProg);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.uniformMatrix4fv(GL.u.uVP, false, skyVP);
+  gl.uniform1f(GL.u.uPixelRatio, dpr);
+  gl.uniform1f(GL.u.uAlpha, 0.92);
+  bindAttrib(GL.a.aPos, starPosBuf, 3);
+  bindAttrib(GL.a.aColor, starColBuf, 3);
+  bindAttrib(GL.a.aSize, starSizeBuf, 1);
+  gl.drawArrays(gl.POINTS, 0, starPoints.size.length);
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+  gl.depthFunc(gl.LESS);
+
+  // ---- Draw Lit 3D World ----
+  gl.useProgram(worldProg);
+  gl.uniformMatrix4fv(WL.u.uVP, false, vpMat);
+  gl.uniform1i(WL.u.uTex, 0);
+  gl.uniform3fv(WL.u.uCamPos, eye);
+  gl.uniform3fv(WL.u.uSunDir, state.moodCur.sunDir);
+  gl.uniform3fv(WL.u.uSunColor, state.moodCur.sunColor);
+  gl.uniform3fv(WL.u.uHemiTop, state.moodCur.hemiTop);
+  gl.uniform3fv(WL.u.uHemiBot, state.moodCur.hemiBot);
+  gl.uniform1f(WL.u.uAmbient, state.moodCur.ambient);
+  gl.uniform3fv(WL.u.uFogColor, state.moodCur.fogColor);
+  gl.uniform1f(WL.u.uFogDensity, state.moodCur.fogDensity);
+
+  // 4 dynamic point lights for rich warmth across wings
+  const plPos = new Float32Array([
+    0, 4.2, 0,                    // Rotunda Astrolabe
+    ORRERY_CENTER[0], ORRERY_CENTER[1], ORRERY_CENTER[2], // Orrery Sun
+    -55.8, 1.8, 1.1,              // Nook Warm Desk Lamp
+    0, 3.6, 51.0                  // Chrono-Stacks centerpiece glow
+  ]);
+  const plCol = new Float32Array([
+    1.15, 0.85, 0.45,
+    1.65, 1.25, 0.72,
+    1.25, 0.88, 0.48,
+    0.95, 0.72, 0.65
+  ]);
+  gl.uniform3fv(WL.u.uPLPos, plPos);
+  gl.uniform3fv(WL.u.uPLCol, plCol);
+
+  // Pass 1: Opaque meshes
+  for (let i=0; i<staticItems.length; i++) if (staticItems[i].alpha >= 0.99) drawMeshObj(staticItems[i]);
+  for (let i=0; i<dynamicItems.length; i++) if (dynamicItems[i].alpha >= 0.99) drawMeshObj(dynamicItems[i]);
+
+  // Pass 2: Translucent meshes (rings, halos, finale beam)
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  for (let i=0; i<staticItems.length; i++) if (staticItems[i].alpha < 0.99) drawMeshObj(staticItems[i]);
+  for (let i=0; i<dynamicItems.length; i++) if (dynamicItems[i].alpha < 0.99) drawMeshObj(dynamicItems[i]);
+  gl.depthMask(true);
+
+  // ---- Draw Constellation Loom Beams ----
+  const c = CONSTELLATIONS[state.constellationIdx];
+  const lp = [], lc = [];
+  // Woven golden beams
+  state.wovenEdges.forEach(k => {
+    const [a, b] = k.split('-').map(Number);
+    const pa = loomNodeMeshes[a].worldPos, pb = loomNodeMeshes[b].worldPos;
+    lp.push(...pa, ...pb);
+    lc.push(0.98, 0.82, 0.42, 0.98, 0.82, 0.42);
+  });
+  // Hint ghost guides (always subtly visible when near, bright during hint pulse!)
+  const showHint = state.hintPulse > 0 || state.wing === 'loom';
+  if (showHint && !state.seals.loom) {
+    const br = state.hintPulse > 0 ? 0.65 : 0.16;
+    c.edges.forEach(([a, b]) => {
+      if (state.wovenEdges.includes(edgeKey(a, b))) return;
+      const pa = loomNodeMeshes[a].worldPos, pb = loomNodeMeshes[b].worldPos;
+      lp.push(...pa, ...pb);
+      lc.push(0.45*br, 0.78*br, 0.82*br, 0.45*br, 0.78*br, 0.82*br);
+    });
+  }
+  if (lp.length > 0) {
+    gl.useProgram(lineProg);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.uniformMatrix4fv(LL.u.uVP, false, vpMat);
+    gl.uniform1f(LL.u.uAlpha, 0.95);
+    gl.bindBuffer(gl.ARRAY_BUFFER, linePosBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lp), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(LL.a.aPos); gl.vertexAttribPointer(LL.a.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineColBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lc), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(LL.a.aColor); gl.vertexAttribPointer(LL.a.aColor, 3, gl.FLOAT, false, 0, 0);
+    gl.lineWidth(2);
+    gl.drawArrays(gl.LINES, 0, lp.length / 3);
+  }
+
+  // ---- Draw Golden Dust Motes & Celebration Sparks ----
+  gl.useProgram(glowProg);
+  gl.depthMask(false);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.uniformMatrix4fv(GL.u.uVP, false, vpMat);
+  gl.uniform1f(GL.u.uPixelRatio, dpr);
+  gl.uniform1f(GL.u.uAlpha, 0.62);
+  gl.bindBuffer(gl.ARRAY_BUFFER, dustPosBuf); gl.bufferData(gl.ARRAY_BUFFER, dustPosArr, gl.DYNAMIC_DRAW);
+  bindAttrib(GL.a.aPos, dustPosBuf, 3);
+  bindAttrib(GL.a.aColor, dustColBuf, 3);
+  bindAttrib(GL.a.aSize, dustSizeBuf, 1);
+  gl.drawArrays(gl.POINTS, 0, DUST_COUNT);
+
+  gl.uniform1f(GL.u.uAlpha, 0.95);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sparkPosBuf); gl.bufferData(gl.ARRAY_BUFFER, sparkPosArr, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sparkColBuf); gl.bufferData(gl.ARRAY_BUFFER, sparkColArr, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sparkSizeBuf); gl.bufferData(gl.ARRAY_BUFFER, sparkSizeArr, gl.DYNAMIC_DRAW);
+  bindAttrib(GL.a.aPos, sparkPosBuf, 3);
+  bindAttrib(GL.a.aColor, sparkColBuf, 3);
+  bindAttrib(GL.a.aSize, sparkSizeBuf, 1);
+  gl.drawArrays(gl.POINTS, 0, SPARK_COUNT);
+
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+
+  if (state.entered) drawCompass();
+  requestAnimationFrame(render);
+}
+
+updateWingHUD();
+requestAnimationFrame(render);
+
+})();
+</script>
+</body>
+</html>
